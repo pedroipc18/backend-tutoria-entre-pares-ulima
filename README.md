@@ -42,3 +42,106 @@ backend/
    ```bash
    npm run dev
    ```
+
+---
+
+## Despliegue en la nube (Neon + Render + GitHub Pages)
+
+Guía paso a paso alineada al enunciado del proyecto (PostgreSQL en Neon o Render, API REST en Render y Frontend en GitHub Pages).
+
+### Paso 1: Crear la base de datos PostgreSQL en Neon (o Render)
+1. Crea un proyecto en [neon.tech](https://neon.tech) (plan gratuito) o una base de datos PostgreSQL en [render.com](https://render.com).
+2. Copia la cadena de conexión **Connection string** (`DATABASE_URL`), por ejemplo:
+   ```text
+   postgresql://usuario:password@ep-xxxx.us-east-2.aws.neon.tech/neondb?sslmode=require
+   ```
+3. Desde tu PC, sincroniza el esquema con Prisma y carga los datos semilla contra esa base de datos en la nube:
+   ```powershell
+   cd backend
+   $env:DATABASE_URL="postgresql://usuario:password@ep-xxxx.us-east-2.aws.neon.tech/neondb?sslmode=require"
+   npx prisma generate
+   npx prisma db push
+   npm run seed
+   Remove-Item Env:DATABASE_URL
+   ```
+   *(Guarda la cadena `DATABASE_URL` en un archivo `.txt` si debes entregarla junto con el proyecto).*
+
+### Paso 2: Desplegar el Backend (API REST) en Render
+1. Entra a [render.com](https://render.com) → **New +** → **Web Service**.
+2. Conecta el repositorio del backend (`backend-tutoria-entre-pares-ulima`) en la rama `main`.
+3. Configura el servicio:
+   - **Runtime:** `Node`
+   - **Build Command:** `npm install && npx prisma generate && npx prisma db push`
+   - **Start Command:** `npm start`
+   - **Instance Type:** `Free`
+4. Agrega las variables de entorno en **Environment Variables**:
+
+| Variable | Valor |
+| --- | --- |
+| `NODE_ENV` | `production` |
+| `DATABASE_URL` | *(cadena de conexión de Neon/Render con `?sslmode=require`)* |
+| `JWT_SECRET` | *(clave secreta larga y aleatoria)* |
+| `JWT_EXPIRES_IN` | `24h` |
+| `CORS_ORIGIN` | `https://pedroipc18.github.io,http://localhost:5173` |
+
+*(No hace falta definir `PORT`; Render lo inyecta automáticamente).*
+
+5. Haz clic en **Create Web Service**. Cuando esté **Live**, verifica que responda `200 OK` y `"database": "connected"` en:
+   ```text
+   https://<tu-servicio>.onrender.com/api/health
+   ```
+
+### Paso 3: Desplegar el Frontend en GitHub Pages
+1. En el repositorio del frontend (`tutoria-entre-pares-ulima`) en GitHub:
+   - Ve a **Settings → Secrets and variables → Actions → Variables** y crea la variable:
+     - **Name:** `VITE_API_URL`
+     - **Value:** `https://<tu-servicio>.onrender.com/api` *(sin barra final)*
+2. Ve a **Settings → Pages** y en **Source** selecciona **GitHub Actions**.
+3. Crea `.github/workflows/deploy-pages.yml` en la raíz del repositorio del frontend:
+   ```yaml
+   name: Deploy Frontend to GitHub Pages
+
+   on:
+     push:
+       branches: [main]
+     workflow_dispatch:
+
+   permissions:
+     contents: read
+     pages: write
+     id-token: write
+
+   concurrency:
+     group: pages
+     cancel-in-progress: true
+
+   jobs:
+     build:
+       runs-on: ubuntu-latest
+       steps:
+         - uses: actions/checkout@v4
+         - uses: actions/setup-node@v4
+           with:
+             node-version: 20
+             cache: npm
+         - run: npm ci
+         - run: npm run build
+           env:
+             VITE_API_URL: ${{ vars.VITE_API_URL }}
+             VITE_BASE_PATH: /tutoria-entre-pares-ulima/
+         - uses: actions/upload-pages-artifact@v3
+           with:
+             path: dist
+
+     deploy:
+       needs: build
+       runs-on: ubuntu-latest
+       environment:
+         name: github-pages
+         url: ${{ steps.deployment.outputs.page_url }}
+       steps:
+         - id: deployment
+           uses: actions/deploy-pages@v4
+   ```
+4. Haz `git push origin main` en el repositorio del frontend y espera a que el workflow termine en **Actions**.
+5. Abre `https://pedroipc18.github.io/tutoria-entre-pares-ulima/` y verifica que el login, el directorio y las recargas (`F5`) funcionen sin errores.
