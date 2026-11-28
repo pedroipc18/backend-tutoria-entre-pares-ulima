@@ -260,7 +260,7 @@ export const reviewService = {
     return {
       items: ranked,
       total: ranked.length,
-      courses: catalogCourses.map((c) => c.toJSON()),
+      courses: catalogCourses,
     };
   },
 };

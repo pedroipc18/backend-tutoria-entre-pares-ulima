@@ -1,160 +1,176 @@
-import {
-  AvailabilityBlock,
-  AvailabilityException,
-  TutorCourse,
-  TutorProfile,
-  User,
-} from '../models/index.js';
+import { prisma } from '../config/prisma.js';
 
-const FULL_PROFILE_INCLUDES = [
-  {
-    model: User,
-    as: 'user',
-    attributes: {
-      exclude: ['passwordHash', 'resetToken', 'resetTokenExpiresAt', 'failedLoginAttempts', 'lockedUntil'],
-    },
-  },
-  {
-    model: TutorCourse,
-    as: 'courses',
-  },
-  {
-    model: AvailabilityBlock,
-    as: 'weeklyAvailability',
-  },
-  {
-    model: AvailabilityException,
-    as: 'exceptions',
-  },
-];
+function getClient(options = {}) {
+  return options.tx || options.transaction || prisma;
+}
+
+const SAFE_USER_SELECT = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  email: true,
+  studentCode: true,
+  career: true,
+  cycle: true,
+  phone: true,
+  photoUrl: true,
+  role: true,
+  isTutor: true,
+  accountStatus: true,
+  createdAt: true,
+  updatedAt: true,
+};
+
+const FULL_PROFILE_INCLUDE = {
+  user: { select: SAFE_USER_SELECT },
+  courses: { orderBy: { courseCode: 'asc' } },
+  weeklyAvailability: { orderBy: [{ day: 'asc' }, { hour: 'asc' }] },
+  exceptions: { orderBy: { date: 'asc' } },
+};
 
 /**
  * TutorProfileRepository — Única capa autorizada a consultar TutorProfile,
- * TutorCourse, AvailabilityBlock y AvailabilityException.
+ * TutorCourse, AvailabilityBlock y AvailabilityException vía Prisma.
  */
 export const tutorProfileRepository = {
   async findByUserId(userId, options = {}) {
-    return TutorProfile.findOne({
+    const db = getClient(options);
+    return db.tutorProfile.findUnique({
       where: { userId },
-      include: FULL_PROFILE_INCLUDES,
-      order: [
-        [{ model: TutorCourse, as: 'courses' }, 'courseCode', 'ASC'],
-        [{ model: AvailabilityException, as: 'exceptions' }, 'date', 'ASC'],
-      ],
-      ...options,
+      include: FULL_PROFILE_INCLUDE,
     });
   },
 
   async findById(id, options = {}) {
-    return TutorProfile.findByPk(id, {
-      include: FULL_PROFILE_INCLUDES,
-      ...options,
+    const db = getClient(options);
+    return db.tutorProfile.findUnique({
+      where: { id },
+      include: FULL_PROFILE_INCLUDE,
     });
   },
 
   async findAllWithDetails(options = {}) {
-    return TutorProfile.findAll({
-      include: FULL_PROFILE_INCLUDES,
-      order: [
-        ['createdAt', 'ASC'],
-        [{ model: TutorCourse, as: 'courses' }, 'courseCode', 'ASC'],
-        [{ model: AvailabilityException, as: 'exceptions' }, 'date', 'ASC'],
-      ],
-      ...options,
+    const db = getClient(options);
+    return db.tutorProfile.findMany({
+      include: FULL_PROFILE_INCLUDE,
+      orderBy: { createdAt: 'asc' },
     });
   },
 
   async create(profileData, options = {}) {
-    return TutorProfile.create(profileData, options);
+    const db = getClient(options);
+    return db.tutorProfile.create({
+      data: profileData,
+    });
   },
 
   async update(profile, updates, options = {}) {
-    return profile.update(updates, options);
+    const db = getClient(options);
+    return db.tutorProfile.update({
+      where: { id: profile.id },
+      data: updates,
+    });
   },
 
   // --- TutorCourse ---
   async findTutorCourse(tutorProfileId, courseCode, options = {}) {
-    return TutorCourse.findOne({
-      where: { tutorProfileId, courseCode },
-      ...options,
+    const db = getClient(options);
+    return db.tutorCourse.findUnique({
+      where: {
+        tutorProfileId_courseCode: {
+          tutorProfileId,
+          courseCode,
+        },
+      },
     });
   },
 
   async findCoursesByProfileId(tutorProfileId, options = {}) {
-    return TutorCourse.findAll({
+    const db = getClient(options);
+    return db.tutorCourse.findMany({
       where: { tutorProfileId },
-      order: [['courseCode', 'ASC']],
-      ...options,
+      orderBy: { courseCode: 'asc' },
     });
   },
 
   async createTutorCourse(data, options = {}) {
-    return TutorCourse.create(data, options);
+    const db = getClient(options);
+    return db.tutorCourse.create({ data });
   },
 
   async updateTutorCourse(tutorCourse, updates, options = {}) {
-    return tutorCourse.update(updates, options);
+    const db = getClient(options);
+    return db.tutorCourse.update({
+      where: { id: tutorCourse.id },
+      data: updates,
+    });
   },
 
   async deleteTutorCourse(tutorProfileId, courseCode, options = {}) {
-    return TutorCourse.destroy({
+    const db = getClient(options);
+    const result = await db.tutorCourse.deleteMany({
       where: { tutorProfileId, courseCode },
-      ...options,
     });
+    return result.count;
   },
 
   // --- AvailabilityBlock ---
   async findAvailabilityByProfileId(tutorProfileId, options = {}) {
-    return AvailabilityBlock.findAll({
+    const db = getClient(options);
+    return db.availabilityBlock.findMany({
       where: { tutorProfileId },
-      order: [
-        ['day', 'ASC'],
-        ['hour', 'ASC'],
-      ],
-      ...options,
+      orderBy: [{ day: 'asc' }, { hour: 'asc' }],
     });
   },
 
   async replaceWeeklyAvailability(tutorProfileId, blocks, options = {}) {
-    await AvailabilityBlock.destroy({
+    const db = getClient(options);
+    await db.availabilityBlock.deleteMany({
       where: { tutorProfileId },
-      ...options,
     });
     if (!blocks.length) return [];
-    return AvailabilityBlock.bulkCreate(blocks, options);
+    await db.availabilityBlock.createMany({
+      data: blocks,
+    });
+    return db.availabilityBlock.findMany({
+      where: { tutorProfileId },
+      orderBy: [{ day: 'asc' }, { hour: 'asc' }],
+    });
   },
 
   // --- AvailabilityException ---
   async findExceptionsByProfileId(tutorProfileId, options = {}) {
-    return AvailabilityException.findAll({
+    const db = getClient(options);
+    return db.availabilityException.findMany({
       where: { tutorProfileId },
-      order: [['date', 'ASC']],
-      ...options,
+      orderBy: { date: 'asc' },
     });
   },
 
   async findExceptionById(exceptionId, tutorProfileId, options = {}) {
-    return AvailabilityException.findOne({
+    const db = getClient(options);
+    return db.availabilityException.findFirst({
       where: { id: exceptionId, tutorProfileId },
-      ...options,
     });
   },
 
   async findDuplicateException(tutorProfileId, date, range, options = {}) {
-    return AvailabilityException.findOne({
+    const db = getClient(options);
+    return db.availabilityException.findFirst({
       where: { tutorProfileId, date, range },
-      ...options,
     });
   },
 
   async createException(data, options = {}) {
-    return AvailabilityException.create(data, options);
+    const db = getClient(options);
+    return db.availabilityException.create({ data });
   },
 
   async deleteException(exceptionId, tutorProfileId, options = {}) {
-    return AvailabilityException.destroy({
+    const db = getClient(options);
+    const result = await db.availabilityException.deleteMany({
       where: { id: exceptionId, tutorProfileId },
-      ...options,
     });
+    return result.count;
   },
 };

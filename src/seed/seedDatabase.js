@@ -2,20 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import bcrypt from 'bcryptjs';
-import {
-  sequelize,
-  Course,
-  CoordinatorInvitation,
-  User,
-  TutorProfile,
-  TutorCourse,
-  AvailabilityBlock,
-  AvailabilityException,
-  Session,
-  SessionHistory,
-  SessionMaterial,
-  Review,
-} from '../models/index.js';
+import { prisma, testDatabaseConnection } from '../config/prisma.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -27,25 +14,43 @@ async function runSeed() {
   const raw = fs.readFileSync(SEED_JSON_PATH, 'utf-8');
   const seed = JSON.parse(raw);
 
-  await sequelize.authenticate();
-  console.log('[SEED] Conexión a PostgreSQL verificada.');
+  await testDatabaseConnection();
+  console.log('[SEED] Conexión a PostgreSQL verificada vía Prisma.');
 
-  // Reinicia y crea todas las tablas definidas en Sequelize
-  await sequelize.sync({ force: true });
-  console.log('[SEED] Esquema relacional sincronizado (tablas creadas).');
+  // Limpiar tablas en orden respetando llaves foráneas
+  await prisma.$transaction([
+    prisma.review.deleteMany(),
+    prisma.sessionMaterial.deleteMany(),
+    prisma.sessionHistory.deleteMany(),
+    prisma.session.deleteMany(),
+    prisma.availabilityException.deleteMany(),
+    prisma.availabilityBlock.deleteMany(),
+    prisma.tutorCourse.deleteMany(),
+    prisma.tutorProfile.deleteMany(),
+    prisma.user.deleteMany(),
+    prisma.coordinatorInvitation.deleteMany(),
+    prisma.course.deleteMany(),
+  ]);
+  console.log('[SEED] Tablas reiniciadas correctamente.');
 
   // 1. Catálogo de cursos
-  await Course.bulkCreate(seed.coursesCatalog || []);
+  await prisma.course.createMany({
+    data: (seed.coursesCatalog || []).map((c) => ({
+      code: c.code,
+      name: c.name,
+      faculty: c.faculty || null,
+    })),
+  });
 
   // 2. Invitaciones de coordinador
-  await CoordinatorInvitation.bulkCreate(
-    (seed.coordinatorInvitations || []).map((inv) => ({
+  await prisma.coordinatorInvitation.createMany({
+    data: (seed.coordinatorInvitations || []).map((inv) => ({
       code: inv.code,
       email: inv.email || null,
       used: Boolean(inv.used),
       usedAt: inv.used ? new Date() : null,
-    }))
-  );
+    })),
+  });
 
   // 3. Usuarios (contraseñas cifradas con bcrypt)
   const usersToInsert = await Promise.all(
@@ -72,7 +77,7 @@ async function runSeed() {
       };
     })
   );
-  await User.bulkCreate(usersToInsert);
+  await prisma.user.createMany({ data: usersToInsert });
 
   // 4. Perfiles de tutor, cursos declarados, disponibilidad semanal y excepciones
   const tutorProfilesToInsert = [];
@@ -126,17 +131,19 @@ async function runSeed() {
     });
   }
 
-  await TutorProfile.bulkCreate(tutorProfilesToInsert);
-  await TutorCourse.bulkCreate(tutorCoursesToInsert);
-  await AvailabilityBlock.bulkCreate(blocksToInsert);
-  await AvailabilityException.bulkCreate(exceptionsToInsert);
+  await prisma.tutorProfile.createMany({ data: tutorProfilesToInsert });
+  await prisma.tutorCourse.createMany({ data: tutorCoursesToInsert });
+  await prisma.availabilityBlock.createMany({ data: blocksToInsert });
+  await prisma.availabilityException.createMany({ data: exceptionsToInsert });
 
   // 5. Sesiones, trazabilidad (history) y material compartido (materials)
   const sessionsToInsert = [];
   const historyToInsert = [];
   const materialsToInsert = [];
+  const existingSessionIds = new Set();
 
   for (const s of seed.sessions || []) {
+    existingSessionIds.add(s.id);
     sessionsToInsert.push({
       id: s.id,
       code: s.code,
@@ -153,7 +160,7 @@ async function runSeed() {
       status: s.status,
       meetingUrl: s.meetingUrl || null,
       location: s.location || null,
-      proposedSlot: s.proposedSlot || null,
+      proposedSlot: s.proposedSlot || undefined,
       rejectionReason: s.rejectionReason || null,
       cancellationReason: s.cancellationReason || null,
       studentAttended: s.attendance?.studentAttended ?? null,
@@ -190,14 +197,15 @@ async function runSeed() {
     });
   }
 
-  await Session.bulkCreate(sessionsToInsert);
-  await SessionHistory.bulkCreate(historyToInsert);
-  await SessionMaterial.bulkCreate(materialsToInsert);
+  await prisma.session.createMany({ data: sessionsToInsert });
+  await prisma.sessionHistory.createMany({ data: historyToInsert });
+  await prisma.sessionMaterial.createMany({ data: materialsToInsert });
 
   // 6. Valoraciones (Reviews)
   const reviewsToInsert = (seed.reviews || []).map((r) => ({
     id: r.id,
     sessionId: r.sessionId,
+    sessionRecordId: existingSessionIds.has(r.sessionId) ? r.sessionId : null,
     tutorId: r.tutorId,
     studentId: r.studentId,
     courseCode: r.courseCode,
@@ -210,9 +218,9 @@ async function runSeed() {
     createdAt: r.createdAt ? new Date(r.createdAt) : new Date(),
     updatedAt: r.updatedAt ? new Date(r.updatedAt) : r.createdAt ? new Date(r.createdAt) : new Date(),
   }));
-  await Review.bulkCreate(reviewsToInsert);
+  await prisma.review.createMany({ data: reviewsToInsert });
 
-  console.log('[SEED] Base de datos poblada exitosamente:');
+  console.log('[SEED] Base de datos poblada exitosamente con Prisma:');
   console.log(`  - Cursos:                ${(seed.coursesCatalog || []).length}`);
   console.log(`  - Invitaciones coord.:   ${(seed.coordinatorInvitations || []).length}`);
   console.log(`  - Usuarios (bcrypt):     ${usersToInsert.length}`);
@@ -228,11 +236,11 @@ async function runSeed() {
 
 runSeed()
   .then(async () => {
-    await sequelize.close();
+    await prisma.$disconnect();
     process.exit(0);
   })
   .catch(async (err) => {
     console.error('[SEED] Error al ejecutar el seed:', err.message);
-    await sequelize.close().catch(() => {});
+    await prisma.$disconnect().catch(() => {});
     process.exit(1);
   });

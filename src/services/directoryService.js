@@ -26,7 +26,7 @@ export const directoryService = {
   async getFilterMetadata() {
     const courses = await courseRepository.findAll();
     return {
-      courses: courses.map((c) => c.toJSON()),
+      courses,
       days: WEEK_DAYS,
       careers: ULIMA_CAREERS.filter((c) => c !== 'Dirección de Bienestar Universitario'),
       modalities: Object.values(MODALITIES),

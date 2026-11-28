@@ -1,5 +1,5 @@
 import crypto from 'crypto';
-import { sequelize } from '../models/index.js';
+import { runTransaction } from '../config/prisma.js';
 import { courseRepository } from '../repositories/courseRepository.js';
 import { reviewRepository } from '../repositories/reviewRepository.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
@@ -50,7 +50,7 @@ async function requireTutorProfile(userId, options = {}) {
 export const tutorProfileService = {
   async getCoursesCatalog() {
     const courses = await courseRepository.findAll();
-    return courses.map((c) => c.toJSON());
+    return courses;
   },
 
   async getMyProfile(userId) {
@@ -103,7 +103,7 @@ export const tutorProfileService = {
       );
     }
 
-    await sequelize.transaction(async (transaction) => {
+    await runTransaction(async (transaction) => {
       if (!user.isTutor) {
         await userRepository.updateById(userId, { isTutor: true }, { transaction });
       }
@@ -187,7 +187,7 @@ export const tutorProfileService = {
   async listMyCourses(userId) {
     const profile = await requireTutorProfile(userId);
     const courses = await tutorProfileRepository.findCoursesByProfileId(profile.id);
-    return courses.map((c) => c.toJSON());
+    return courses;
   },
 
   async addCourse(userId, { courseCode, level, experience = '' }) {
@@ -317,7 +317,7 @@ export const tutorProfileService = {
       }
     }
 
-    await sequelize.transaction(async (transaction) => {
+    await runTransaction(async (transaction) => {
       await tutorProfileRepository.replaceWeeklyAvailability(profile.id, normalizedBlocks, {
         transaction,
       });
@@ -369,7 +369,7 @@ export const tutorProfileService = {
       );
     }
 
-    const result = await sequelize.transaction(async (transaction) => {
+    const result = await runTransaction(async (transaction) => {
       const createdException = await tutorProfileRepository.createException(
         {
           id: buildId('exc'),

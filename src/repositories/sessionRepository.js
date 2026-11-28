@@ -1,115 +1,109 @@
-import { Op } from 'sequelize';
-import {
-  Review,
-  Session,
-  SessionHistory,
-  SessionMaterial,
-  TutorProfile,
-  User,
-} from '../models/index.js';
+import { prisma } from '../config/prisma.js';
 import { ACTIVE_BOOKING_STATUSES } from '../utils/validators.js';
 
-const SAFE_USER_ATTRS = [
-  'id',
-  'firstName',
-  'lastName',
-  'email',
-  'studentCode',
-  'career',
-  'cycle',
-  'phone',
-  'photoUrl',
-  'role',
-  'isTutor',
-  'accountStatus',
-];
+function getClient(options = {}) {
+  return options.tx || options.transaction || prisma;
+}
 
-const SESSION_DETAIL_INCLUDES = [
-  {
-    model: User,
-    as: 'student',
-    attributes: SAFE_USER_ATTRS,
-  },
-  {
-    model: User,
-    as: 'tutor',
-    attributes: SAFE_USER_ATTRS,
-    include: [
-      {
-        model: TutorProfile,
-        as: 'tutorProfile',
-        attributes: ['id', 'campus', 'modality', 'status', 'isActive'],
-        required: false,
+const SAFE_USER_SELECT = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  email: true,
+  studentCode: true,
+  career: true,
+  cycle: true,
+  phone: true,
+  photoUrl: true,
+  role: true,
+  isTutor: true,
+  accountStatus: true,
+};
+
+const SESSION_DETAIL_INCLUDE = {
+  student: { select: SAFE_USER_SELECT },
+  tutor: {
+    select: {
+      ...SAFE_USER_SELECT,
+      tutorProfile: {
+        select: { id: true, campus: true, modality: true, status: true, isActive: true },
       },
-    ],
+    },
   },
-  {
-    model: SessionMaterial,
-    as: 'materials',
+  materials: { orderBy: { createdAt: 'desc' } },
+  history: { orderBy: { timestamp: 'asc' } },
+  review: {
+    include: {
+      student: { select: { id: true, firstName: true, lastName: true, photoUrl: true } },
+      tutor: { select: { id: true, firstName: true, lastName: true, photoUrl: true } },
+    },
   },
-  {
-    model: SessionHistory,
-    as: 'history',
-  },
-  {
-    model: Review,
-    as: 'review',
-    required: false,
-  },
-];
+};
+
+function buildSessionWhere(filters = {}) {
+  const where = {};
+  if (filters.studentId) where.studentId = filters.studentId;
+  if (filters.tutorId) where.tutorId = filters.tutorId;
+  if (filters.status) {
+    where.status = filters.status;
+  } else if (Array.isArray(filters.statuses) && filters.statuses.length > 0) {
+    where.status = { in: filters.statuses };
+  }
+  if (filters.courseCode) where.courseCode = filters.courseCode;
+  if (filters.dateFrom || filters.dateTo) {
+    where.date = {};
+    if (filters.dateFrom) where.date.gte = filters.dateFrom;
+    if (filters.dateTo) where.date.lte = filters.dateTo;
+  }
+  return where;
+}
 
 /**
  * SessionRepository — Única capa autorizada a consultar Session,
- * SessionHistory y SessionMaterial.
+ * SessionHistory y SessionMaterial vía Prisma.
  */
 export const sessionRepository = {
   async findById(id, options = {}) {
-    return Session.findByPk(id, {
-      include: SESSION_DETAIL_INCLUDES,
-      order: [
-        [{ model: SessionHistory, as: 'history' }, 'timestamp', 'ASC'],
-        [{ model: SessionMaterial, as: 'materials' }, 'createdAt', 'DESC'],
-      ],
-      ...options,
+    const db = getClient(options);
+    return db.session.findUnique({
+      where: { id },
+      include: SESSION_DETAIL_INCLUDE,
     });
   },
 
   async findPlainById(id, options = {}) {
-    return Session.findByPk(id, options);
-  },
-
-  async findAllWithDetails(where = {}, options = {}) {
-    return Session.findAll({
-      where,
-      include: SESSION_DETAIL_INCLUDES,
-      order: [
-        ['date', 'DESC'],
-        ['startHour', 'DESC'],
-        [{ model: SessionHistory, as: 'history' }, 'timestamp', 'ASC'],
-        [{ model: SessionMaterial, as: 'materials' }, 'createdAt', 'DESC'],
-      ],
-      ...options,
+    const db = getClient(options);
+    return db.session.findUnique({
+      where: { id },
     });
   },
 
-  async findByTutorId(tutorId, extraWhere = {}, options = {}) {
-    return Session.findAll({
-      where: { tutorId, ...extraWhere },
-      include: SESSION_DETAIL_INCLUDES,
-      order: [
-        ['date', 'DESC'],
-        ['startHour', 'DESC'],
-        [{ model: SessionHistory, as: 'history' }, 'timestamp', 'ASC'],
-      ],
-      ...options,
+  async findAllWithDetails(filters = {}, options = {}) {
+    const db = getClient(options);
+    return db.session.findMany({
+      where: buildSessionWhere(filters),
+      include: SESSION_DETAIL_INCLUDE,
+      orderBy: [{ date: 'desc' }, { startHour: 'desc' }],
     });
   },
 
-  async findActiveByDateAndParticipants({ studentId, tutorId, date, excludeSessionId = null }, options = {}) {
+  async findByTutorId(tutorId, extraFilters = {}, options = {}) {
+    const db = getClient(options);
+    return db.session.findMany({
+      where: buildSessionWhere({ ...extraFilters, tutorId }),
+      include: SESSION_DETAIL_INCLUDE,
+      orderBy: [{ date: 'desc' }, { startHour: 'desc' }],
+    });
+  },
+
+  async findActiveByDateAndParticipants(
+    { studentId, tutorId, date, excludeSessionId = null },
+    options = {}
+  ) {
+    const db = getClient(options);
     const participantClauses = [];
     if (studentId) {
       participantClauses.push({ studentId });
-      // También evita que un estudiante-tutor se solape con una sesión que dicta como tutor
       participantClauses.push({ tutorId: studentId });
     }
     if (tutorId) {
@@ -119,77 +113,95 @@ export const sessionRepository = {
 
     const where = {
       date,
-      status: { [Op.in]: ACTIVE_BOOKING_STATUSES },
-      [Op.or]: participantClauses,
+      status: { in: ACTIVE_BOOKING_STATUSES },
+      OR: participantClauses,
     };
 
     if (excludeSessionId) {
-      where.id = { [Op.ne]: excludeSessionId };
+      where.id = { not: excludeSessionId };
     }
 
-    return Session.findAll({
+    return db.session.findMany({
       where,
-      include: [
-        { model: User, as: 'student', attributes: ['id', 'firstName', 'lastName'] },
-        { model: User, as: 'tutor', attributes: ['id', 'firstName', 'lastName'] },
-      ],
-      ...options,
+      include: {
+        student: { select: { id: true, firstName: true, lastName: true } },
+        tutor: { select: { id: true, firstName: true, lastName: true } },
+      },
     });
   },
 
   async findScheduledByTutorAndDate(tutorId, date, options = {}) {
-    return Session.findAll({
+    const db = getClient(options);
+    return db.session.findMany({
       where: {
         tutorId,
         date,
         status: 'programada',
       },
-      ...options,
     });
   },
 
   async countAll(options = {}) {
-    return Session.count(options);
+    const db = getClient(options);
+    return db.session.count();
   },
 
   async create(sessionData, options = {}) {
-    return Session.create(sessionData, options);
+    const db = getClient(options);
+    return db.session.create({
+      data: sessionData,
+    });
   },
 
   async update(session, updates, options = {}) {
-    return session.update(updates, options);
+    const db = getClient(options);
+    return db.session.update({
+      where: { id: session.id },
+      data: updates,
+    });
   },
 
   // --- SessionHistory ---
   async addHistory(historyData, options = {}) {
-    return SessionHistory.create(historyData, options);
+    const db = getClient(options);
+    return db.sessionHistory.create({
+      data: historyData,
+    });
   },
 
   // --- SessionMaterial ---
   async findMaterialsBySessionId(sessionId, options = {}) {
-    return SessionMaterial.findAll({
+    const db = getClient(options);
+    return db.sessionMaterial.findMany({
       where: { sessionId },
-      order: [['createdAt', 'DESC']],
-      ...options,
+      orderBy: { createdAt: 'desc' },
     });
   },
 
   async findMaterialById(materialId, sessionId, options = {}) {
-    return SessionMaterial.findOne({
+    const db = getClient(options);
+    return db.sessionMaterial.findFirst({
       where: { id: materialId, sessionId },
-      ...options,
     });
   },
 
   async createMaterial(data, options = {}) {
-    return SessionMaterial.create(data, options);
+    const db = getClient(options);
+    return db.sessionMaterial.create({ data });
   },
 
   async updateMaterial(material, updates, options = {}) {
-    return material.update(updates, options);
+    const db = getClient(options);
+    return db.sessionMaterial.update({
+      where: { id: material.id },
+      data: updates,
+    });
   },
 
   async deleteMaterial(material, options = {}) {
-    return material.destroy(options);
+    const db = getClient(options);
+    return db.sessionMaterial.delete({
+      where: { id: material.id },
+    });
   },
 };

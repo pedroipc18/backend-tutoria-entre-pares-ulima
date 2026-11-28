@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env.js';
-import { sequelize } from '../models/index.js';
+import { runTransaction } from '../config/prisma.js';
 import { userRepository } from '../repositories/userRepository.js';
 import { invitationRepository } from '../repositories/invitationRepository.js';
 import { AppError } from '../utils/AppError.js';
@@ -166,7 +166,7 @@ export const authService = {
       );
     }
 
-    const created = await sequelize.transaction(async (transaction) => {
+    const created = await runTransaction(async (transaction) => {
       const invitation = await invitationRepository.findActiveByCode(invitationCode, {
         transaction,
       });

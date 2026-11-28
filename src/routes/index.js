@@ -1,5 +1,5 @@
 import { Router } from 'express';
-import { testDatabaseConnection } from '../config/database.js';
+import { testDatabaseConnection } from '../config/prisma.js';
 import authRoutes from './authRoutes.js';
 import tutorProfileRoutes from './tutorProfileRoutes.js';
 import directoryRoutes from './directoryRoutes.js';

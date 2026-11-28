@@ -2,7 +2,7 @@ import { env } from '../config/env.js';
 
 /**
  * errorHandler — Middleware global de errores de Express.
- * Traduce AppError, errores de Sequelize y errores JWT a respuestas HTTP consistentes en español.
+ * Traduce AppError, errores de Prisma y errores JWT a respuestas HTTP consistentes en español.
  */
 export function errorHandler(err, _req, res, _next) {
   if (err.isOperational) {
@@ -15,23 +15,42 @@ export function errorHandler(err, _req, res, _next) {
     });
   }
 
-  if (err.name === 'SequelizeValidationError') {
-    const details = err.errors?.map((e) => ({ field: e.path, message: e.message }));
-    return res.status(400).json({
+  // Errores conocidos de Prisma (PrismaClientKnownRequestError)
+  if (err.code === 'P2002') {
+    const target = Array.isArray(err.meta?.target)
+      ? err.meta.target.join(', ')
+      : err.meta?.target || 'campo único';
+    return res.status(409).json({
       error: {
-        code: 'VALIDATION_ERROR',
-        message: 'Los datos enviados no cumplen las validaciones requeridas.',
-        details,
+        code: 'DUPLICATE_RESOURCE',
+        message: `Ya existe un registro con el mismo valor en: ${target}.`,
       },
     });
   }
 
-  if (err.name === 'SequelizeUniqueConstraintError') {
-    const fields = err.errors?.map((e) => e.path).join(', ');
-    return res.status(409).json({
+  if (err.code === 'P2025') {
+    return res.status(404).json({
       error: {
-        code: 'DUPLICATE_RESOURCE',
-        message: `Ya existe un registro con el mismo valor en: ${fields || 'campo único'}.`,
+        code: 'NOT_FOUND',
+        message: 'El recurso solicitado no fue encontrado.',
+      },
+    });
+  }
+
+  if (err.code === 'P2003') {
+    return res.status(400).json({
+      error: {
+        code: 'INVALID_REFERENCE',
+        message: 'Referencia inválida a un recurso relacionado.',
+      },
+    });
+  }
+
+  if (err.name === 'PrismaClientValidationError') {
+    return res.status(400).json({
+      error: {
+        code: 'VALIDATION_ERROR',
+        message: 'Los datos enviados no cumplen las validaciones requeridas.',
       },
     });
   }

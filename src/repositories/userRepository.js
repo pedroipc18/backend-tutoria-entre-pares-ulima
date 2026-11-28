@@ -1,53 +1,62 @@
-import { Op } from 'sequelize';
-import { TutorProfile, User } from '../models/index.js';
+import { prisma } from '../config/prisma.js';
+
+function getClient(options = {}) {
+  return options.tx || options.transaction || prisma;
+}
 
 /**
- * UserRepository — Única capa autorizada a consultar el modelo User de Sequelize.
+ * UserRepository — Única capa autorizada a consultar el modelo User vía Prisma.
  */
 export const userRepository = {
   async findById(id, options = {}) {
-    return User.findByPk(id, options);
+    const db = getClient(options);
+    return db.user.findUnique({
+      where: { id },
+    });
   },
 
   async findByEmail(email, options = {}) {
+    const db = getClient(options);
     const normalized = email.trim().toLowerCase();
-    return User.findOne({
+    return db.user.findFirst({
       where: {
-        email: { [Op.iLike]: normalized },
+        email: { equals: normalized, mode: 'insensitive' },
       },
-      ...options,
     });
   },
 
   async findByIds(ids = [], options = {}) {
     if (!ids.length) return [];
-    return User.findAll({
-      where: { id: { [Op.in]: ids } },
-      ...options,
+    const db = getClient(options);
+    return db.user.findMany({
+      where: { id: { in: ids } },
     });
   },
 
   async findAllWithTutorProfile(options = {}) {
-    return User.findAll({
-      include: [
-        {
-          model: TutorProfile,
-          as: 'tutorProfile',
-          required: false,
-        },
-      ],
-      order: [['createdAt', 'DESC']],
-      ...options,
+    const db = getClient(options);
+    return db.user.findMany({
+      include: {
+        tutorProfile: true,
+      },
+      orderBy: { createdAt: 'desc' },
     });
   },
 
   async create(userData, options = {}) {
-    return User.create(userData, options);
+    const db = getClient(options);
+    return db.user.create({
+      data: userData,
+    });
   },
 
   async updateById(id, updates, options = {}) {
-    const user = await User.findByPk(id, options);
-    if (!user) return null;
-    return user.update(updates, options);
+    const db = getClient(options);
+    const existing = await db.user.findUnique({ where: { id } });
+    if (!existing) return null;
+    return db.user.update({
+      where: { id },
+      data: updates,
+    });
   },
 };

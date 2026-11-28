@@ -1,18 +1,25 @@
-import { Course } from '../models/index.js';
+import { prisma } from '../config/prisma.js';
+
+function getClient(options = {}) {
+  return options.tx || options.transaction || prisma;
+}
 
 /**
- * CourseRepository — Única capa autorizada a consultar el catálogo de cursos (Course).
+ * CourseRepository — Única capa autorizada a consultar el catálogo de cursos (Course) vía Prisma.
  */
 export const courseRepository = {
   async findAll(options = {}) {
-    return Course.findAll({
-      order: [['code', 'ASC']],
-      ...options,
+    const db = getClient(options);
+    return db.course.findMany({
+      orderBy: { code: 'asc' },
     });
   },
 
   async findByCode(code, options = {}) {
     if (!code) return null;
-    return Course.findByPk(code.trim().toUpperCase(), options);
+    const db = getClient(options);
+    return db.course.findUnique({
+      where: { code: code.trim().toUpperCase() },
+    });
   },
 };

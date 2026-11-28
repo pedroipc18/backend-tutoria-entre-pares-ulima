@@ -108,7 +108,7 @@ export const supervisionService = {
       items: filtered,
       total: filtered.length,
       summary,
-      courses: courses.map((c) => c.toJSON()),
+      courses,
     };
   },
 

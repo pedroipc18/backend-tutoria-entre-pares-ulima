@@ -1,20 +1,21 @@
 # Tutorías entre Pares — Backend API (Universidad de Lima)
 
-API REST construida con **Node.js, Express, Sequelize y PostgreSQL** siguiendo arquitectura estricta por capas:
+API REST construida con **Node.js, Express, Prisma ORM y PostgreSQL** siguiendo arquitectura estricta por capas:
 
 ```text
 backend/
+├── prisma/
+│   └── schema.prisma  # Esquema de datos, enums y relaciones (HU-1 a HU-7)
 ├── src/
-│   ├── config/        # Variables de entorno y conexión Sequelize (PostgreSQL local / Neon / Render)
-│   ├── models/        # Modelos Sequelize y relaciones (HU-1 a HU-7)
-│   ├── repositories/  # Única capa de acceso a datos (Sequelize)
+│   ├── config/        # Variables de entorno e instancia singleton de PrismaClient
+│   ├── repositories/  # Única capa de acceso a datos (Prisma)
 │   ├── services/      # Lógica de negocio y validaciones de servidor
 │   ├── controllers/   # Manejo HTTP (req/res y códigos de estado)
-│   ├── routes/        # Definición de endpoints REST
+│   ├── routes/        # Definición de endpoints REST (HU-1 a HU-7)
 │   ├── middlewares/   # authMiddleware (JWT), roleMiddleware, errorHandler
 │   ├── seed/          # Script de carga inicial desde seedData.json (contraseñas con bcrypt)
-│   ├── utils/         # AppError y validadores compartidos
-│   ├── app.js         # Configuración de Express
+│   ├── utils/         # AppError, dateUtils, formatters y validadores compartidos
+│   ├── app.js         # Configuración de Express y CORS
 │   └── server.js      # Punto de entrada HTTP
 ├── .env.example
 └── package.json
@@ -28,25 +29,16 @@ backend/
    ```
 2. Crea tu base de datos en PostgreSQL local (por ejemplo `tutorias_ulima`).
 3. Copia `.env.example` a `.env` y completa `DATABASE_URL` y `JWT_SECRET`.
-4. Ejecuta el seed inicial para crear las tablas y cargar los datos de prueba:
+4. Genera el cliente de Prisma y sincroniza el esquema con PostgreSQL:
+   ```bash
+   npx prisma generate
+   npx prisma db push
+   ```
+5. Ejecuta el seed inicial para cargar los datos de prueba:
    ```bash
    npm run seed
    ```
-5. Inicia el servidor en desarrollo:
+6. Inicia el servidor en desarrollo:
    ```bash
    npm run dev
    ```
-
-## Endpoints HU-1 (Cuenta y acceso)
-
-| Método | Ruta | Acceso | Descripción |
-| --- | --- | --- | --- |
-| `GET` | `/api/health` | Público | Estado del servidor y conexión a PostgreSQL |
-| `POST` | `/api/auth/register` | Público | Registro de estudiante (`@aloe.ulima.edu.pe`) |
-| `POST` | `/api/auth/register-coordinator` | Público | Registro de coordinador por código de invitación (`@ulima.edu.pe`) |
-| `POST` | `/api/auth/login` | Público | Inicio de sesión (retorna JWT y datos del usuario) |
-| `POST` | `/api/auth/forgot-password` | Público | Solicitud de recuperación de contraseña |
-| `POST` | `/api/auth/reset-password` | Público | Restablecimiento de contraseña |
-| `GET` | `/api/auth/me` | Autenticado (JWT) | Consulta de perfil actual |
-| `PUT` | `/api/auth/me` | Autenticado (JWT) | Edición de datos personales y fotografía (URL) |
-| `PUT` | `/api/auth/change-password` | Autenticado (JWT) | Cambio de contraseña |

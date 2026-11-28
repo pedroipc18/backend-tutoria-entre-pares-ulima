@@ -1,6 +1,5 @@
 import crypto from 'crypto';
-import { Op } from 'sequelize';
-import { sequelize } from '../models/index.js';
+import { runTransaction } from '../config/prisma.js';
 import { courseRepository } from '../repositories/courseRepository.js';
 import { reviewRepository } from '../repositories/reviewRepository.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
@@ -244,7 +243,7 @@ export const sessionService = {
     }
 
     // Crear sesión con validación transaccional estricta de solapamiento (409 Conflict)
-    const createdId = await sequelize.transaction(async (transaction) => {
+    const createdId = await runTransaction(async (transaction) => {
       const overlap = await detectOverlap({
         studentId,
         tutorId,
@@ -332,32 +331,29 @@ export const sessionService = {
       pageSize,
     } = filters;
 
-    const where = viewMode === 'tutor' ? { tutorId: userId } : { studentId: userId };
+    const queryFilters = viewMode === 'tutor' ? { tutorId: userId } : { studentId: userId };
 
     if (status && Object.values(SESSION_STATUS).includes(status)) {
-      where.status = status;
+      queryFilters.status = status;
     }
     if (courseCode.trim()) {
-      where.courseCode = courseCode.trim().toUpperCase();
+      queryFilters.courseCode = courseCode.trim().toUpperCase();
     }
-    if (dateFrom || dateTo) {
-      where.date = {};
-      if (dateFrom) {
-        if (!isValidIsoDate(dateFrom)) {
-          throw new AppError('dateFrom debe tener formato YYYY-MM-DD.', 400, 'INVALID_DATE');
-        }
-        where.date[Op.gte] = dateFrom;
+    if (dateFrom) {
+      if (!isValidIsoDate(dateFrom)) {
+        throw new AppError('dateFrom debe tener formato YYYY-MM-DD.', 400, 'INVALID_DATE');
       }
-      if (dateTo) {
-        if (!isValidIsoDate(dateTo)) {
-          throw new AppError('dateTo debe tener formato YYYY-MM-DD.', 400, 'INVALID_DATE');
-        }
-        where.date[Op.lte] = dateTo;
+      queryFilters.dateFrom = dateFrom;
+    }
+    if (dateTo) {
+      if (!isValidIsoDate(dateTo)) {
+        throw new AppError('dateTo debe tener formato YYYY-MM-DD.', 400, 'INVALID_DATE');
       }
+      queryFilters.dateTo = dateTo;
     }
 
     const [sessions, allReviews] = await Promise.all([
-      sessionRepository.findAllWithDetails(where),
+      sessionRepository.findAllWithDetails(queryFilters),
       reviewRepository.findAll(),
     ]);
 
@@ -416,7 +412,7 @@ export const sessionService = {
         accepted: acceptedCount,
         rejected: rejectedCount,
       },
-      tutorProfile: tutorProfile ? tutorProfile.toJSON() : null,
+      tutorProfile: tutorProfile || null,
       allSessions,
     };
   },
@@ -443,7 +439,7 @@ export const sessionService = {
 
     const tutor = await userRepository.findById(tutorId);
 
-    await sequelize.transaction(async (transaction) => {
+    await runTransaction(async (transaction) => {
       const overlap = await detectOverlap({
         studentId: ses.studentId,
         tutorId: ses.tutorId,
@@ -527,7 +523,7 @@ export const sessionService = {
 
     const tutor = await userRepository.findById(tutorId);
 
-    await sequelize.transaction(async (transaction) => {
+    await runTransaction(async (transaction) => {
       await sessionRepository.update(
         ses,
         {
@@ -592,7 +588,7 @@ export const sessionService = {
     const endHour = getEndHour(cleanStartHour, duration);
     const tutor = await userRepository.findById(tutorId);
 
-    await sequelize.transaction(async (transaction) => {
+    await runTransaction(async (transaction) => {
       const overlap = await detectOverlap({
         studentId: ses.studentId,
         tutorId,
@@ -676,7 +672,7 @@ export const sessionService = {
     const student = await userRepository.findById(studentId);
     const actorName = student ? `${student.firstName} ${student.lastName}` : 'Estudiante';
 
-    await sequelize.transaction(async (transaction) => {
+    await runTransaction(async (transaction) => {
       if (accept) {
         const { date, startHour, endHour } = ses.proposedSlot;
         const overlap = await detectOverlap({
@@ -795,7 +791,7 @@ export const sessionService = {
     const cleanReason =
       String(reason || '').trim() || 'Cancelada dentro de la ventana permitida.';
 
-    await sequelize.transaction(async (transaction) => {
+    await runTransaction(async (transaction) => {
       await sessionRepository.update(
         ses,
         {
@@ -952,7 +948,7 @@ export const sessionService = {
     const tutor = await userRepository.findById(tutorId);
     const now = new Date();
 
-    await sequelize.transaction(async (transaction) => {
+    await runTransaction(async (transaction) => {
       await sessionRepository.update(
         ses,
         {
@@ -1010,7 +1006,7 @@ export const sessionService = {
     }
 
     const materials = await sessionRepository.findMaterialsBySessionId(sessionId);
-    return materials.map((m) => m.toJSON());
+    return materials;
   },
 
   async addMaterial(sessionId, tutorId, { title, description = '', url }) {
@@ -1049,8 +1045,8 @@ export const sessionService = {
 
     const materials = await sessionRepository.findMaterialsBySessionId(sessionId);
     return {
-      material: created.toJSON(),
-      materials: materials.map((m) => m.toJSON()),
+      material: created,
+      materials,
     };
   },
 
@@ -1093,8 +1089,8 @@ export const sessionService = {
 
     const materials = await sessionRepository.findMaterialsBySessionId(sessionId);
     return {
-      material: updated.toJSON(),
-      materials: materials.map((m) => m.toJSON()),
+      material: updated,
+      materials,
     };
   },
 
@@ -1120,7 +1116,7 @@ export const sessionService = {
     const materials = await sessionRepository.findMaterialsBySessionId(sessionId);
     return {
       deletedId: materialId,
-      materials: materials.map((m) => m.toJSON()),
+      materials,
     };
   },
 
@@ -1134,7 +1130,7 @@ export const sessionService = {
       dateTo = '',
     } = filters;
 
-    const where = viewMode === 'tutor' ? { tutorId: userId } : { studentId: userId };
+    const queryFilters = viewMode === 'tutor' ? { tutorId: userId } : { studentId: userId };
 
     if (status) {
       if (!CLOSED_HISTORY_STATUSES.includes(status)) {
@@ -1144,22 +1140,19 @@ export const sessionService = {
           'INVALID_STATUS'
         );
       }
-      where.status = status;
+      queryFilters.status = status;
     } else {
-      where.status = { [Op.in]: CLOSED_HISTORY_STATUSES };
+      queryFilters.statuses = CLOSED_HISTORY_STATUSES;
     }
 
     if (courseCode.trim()) {
-      where.courseCode = courseCode.trim().toUpperCase();
+      queryFilters.courseCode = courseCode.trim().toUpperCase();
     }
-    if (dateFrom || dateTo) {
-      where.date = {};
-      if (dateFrom) where.date[Op.gte] = dateFrom;
-      if (dateTo) where.date[Op.lte] = dateTo;
-    }
+    if (dateFrom) queryFilters.dateFrom = dateFrom;
+    if (dateTo) queryFilters.dateTo = dateTo;
 
     const [sessions, allReviews] = await Promise.all([
-      sessionRepository.findAllWithDetails(where),
+      sessionRepository.findAllWithDetails(queryFilters),
       reviewRepository.findAll(),
     ]);
 
@@ -1185,17 +1178,14 @@ export const sessionService = {
       throw new AppError('dateFrom no puede ser posterior a dateTo.', 400, 'INVALID_DATE_RANGE');
     }
 
-    const where = {
+    const queryFilters = {
       tutorId,
       status: SESSION_STATUS.REALIZADA,
     };
-    if (dateFrom || dateTo) {
-      where.date = {};
-      if (dateFrom) where.date[Op.gte] = dateFrom;
-      if (dateTo) where.date[Op.lte] = dateTo;
-    }
+    if (dateFrom) queryFilters.dateFrom = dateFrom;
+    if (dateTo) queryFilters.dateTo = dateTo;
 
-    const closedInPeriod = await sessionRepository.findAllWithDetails(where);
+    const closedInPeriod = await sessionRepository.findAllWithDetails(queryFilters);
 
     const totalMinutes = closedInPeriod.reduce((acc, s) => acc + (s.durationMinutes || 60), 0);
     const totalHours = Number((totalMinutes / 60).toFixed(1));

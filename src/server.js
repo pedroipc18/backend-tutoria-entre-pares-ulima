@@ -1,18 +1,13 @@
 import { createApp } from './app.js';
 import { env } from './config/env.js';
-import { sequelize } from './models/index.js';
+import { prisma, testDatabaseConnection } from './config/prisma.js';
 
 async function startServer() {
   const app = createApp();
 
   try {
-    await sequelize.authenticate();
-    console.log('[DB] Conexión a PostgreSQL establecida correctamente.');
-
-    if (env.dbSync) {
-      await sequelize.sync({ alter: false });
-      console.log('[DB] Modelos Sequelize sincronizados.');
-    }
+    await testDatabaseConnection();
+    console.log('[DB] Conexión a PostgreSQL establecida correctamente (Prisma).');
   } catch (err) {
     console.warn(
       `[DB] Advertencia: no se pudo conectar a PostgreSQL al iniciar (${err.message}). ` +
@@ -27,7 +22,7 @@ async function startServer() {
 
   process.on('SIGINT', async () => {
     server.close();
-    await sequelize.close().catch(() => {});
+    await prisma.$disconnect().catch(() => {});
     process.exit(0);
   });
 }

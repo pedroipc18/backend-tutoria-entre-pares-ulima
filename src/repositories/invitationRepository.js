@@ -1,27 +1,31 @@
-import { Op } from 'sequelize';
-import { CoordinatorInvitation } from '../models/index.js';
+import { prisma } from '../config/prisma.js';
+
+function getClient(options = {}) {
+  return options.tx || options.transaction || prisma;
+}
 
 /**
- * InvitationRepository — Única capa autorizada a consultar CoordinatorInvitation.
+ * InvitationRepository — Única capa autorizada a consultar CoordinatorInvitation vía Prisma.
  */
 export const invitationRepository = {
   async findActiveByCode(code, options = {}) {
-    return CoordinatorInvitation.findOne({
+    const db = getClient(options);
+    return db.coordinatorInvitation.findFirst({
       where: {
-        code: { [Op.iLike]: code.trim() },
+        code: { equals: code.trim(), mode: 'insensitive' },
         used: false,
       },
-      ...options,
     });
   },
 
   async markAsUsed(invitation, options = {}) {
-    return invitation.update(
-      {
+    const db = getClient(options);
+    return db.coordinatorInvitation.update({
+      where: { id: invitation.id },
+      data: {
         used: true,
         usedAt: new Date(),
       },
-      options
-    );
+    });
   },
 };
