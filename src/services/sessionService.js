@@ -260,10 +260,13 @@ export const sessionService = {
         });
       }
 
-      const count = await sessionRepository.countAll({ transaction });
-      const seq = String(190 + count + 1).padStart(4, '0');
-      const randomSuffix = Math.floor(10 + Math.random() * 89);
-      const code = `TU-2026-${seq}${count > 800 ? randomSuffix : ''}`;
+      const existingCodes = await sessionRepository.findAllCodes({ transaction });
+      const maxNum = existingCodes.reduce((max, c) => {
+        const match = String(c).match(/(\d+)$/);
+        const n = match ? Number(match[1]) : 0;
+        return n > max ? n : max;
+      }, 191);
+      const code = `TU-2026-${String(maxNum + 1).padStart(4, '0')}`;
       const endHour = getEndHour(cleanStartHour, duration);
       const sessionId = buildId('ses');
 

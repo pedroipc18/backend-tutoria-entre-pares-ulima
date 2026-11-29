@@ -1,8 +1,19 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma.js';
 import { ACTIVE_BOOKING_STATUSES } from '../utils/validators.js';
 
 function getClient(options = {}) {
   return options.tx || options.transaction || prisma;
+}
+
+function normalizeJsonFields(data) {
+  if (!data || !Object.prototype.hasOwnProperty.call(data, 'proposedSlot')) {
+    return data;
+  }
+  return {
+    ...data,
+    proposedSlot: data.proposedSlot === null ? Prisma.DbNull : data.proposedSlot,
+  };
 }
 
 const SAFE_USER_SELECT = {
@@ -146,10 +157,18 @@ export const sessionRepository = {
     return db.session.count();
   },
 
+  async findAllCodes(options = {}) {
+    const db = getClient(options);
+    const rows = await db.session.findMany({
+      select: { code: true },
+    });
+    return rows.map((r) => r.code);
+  },
+
   async create(sessionData, options = {}) {
     const db = getClient(options);
     return db.session.create({
-      data: sessionData,
+      data: normalizeJsonFields(sessionData),
     });
   },
 
@@ -157,7 +176,7 @@ export const sessionRepository = {
     const db = getClient(options);
     return db.session.update({
       where: { id: session.id },
-      data: updates,
+      data: normalizeJsonFields(updates),
     });
   },
 
