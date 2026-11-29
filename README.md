@@ -92,7 +92,7 @@ Guía paso a paso alineada al enunciado del proyecto (PostgreSQL en Neon o Rende
    ```
 
 ### Paso 3: Desplegar el Frontend en GitHub Pages
-1. En el repositorio del frontend (`tutoria-entre-pares-ulima`) en GitHub:
+1. En el repositorio del frontend (`frontend-tutoria-entre-pares-ulima`) en GitHub:
    - Ve a **Settings → Secrets and variables → Actions → Variables** y crea la variable:
      - **Name:** `VITE_API_URL`
      - **Value:** `https://<tu-servicio>.onrender.com/api` *(sin barra final)*
@@ -128,7 +128,7 @@ Guía paso a paso alineada al enunciado del proyecto (PostgreSQL en Neon o Rende
          - run: npm run build
            env:
              VITE_API_URL: ${{ vars.VITE_API_URL }}
-             VITE_BASE_PATH: /tutoria-entre-pares-ulima/
+             VITE_BASE_PATH: /frontend-tutoria-entre-pares-ulima/
          - uses: actions/upload-pages-artifact@v3
            with:
              path: dist
@@ -144,4 +144,4 @@ Guía paso a paso alineada al enunciado del proyecto (PostgreSQL en Neon o Rende
            uses: actions/deploy-pages@v4
    ```
 4. Haz `git push origin main` en el repositorio del frontend y espera a que el workflow termine en **Actions**.
-5. Abre `https://pedroipc18.github.io/tutoria-entre-pares-ulima/` y verifica que el login, el directorio y las recargas (`F5`) funcionen sin errores.
+5. Abre `https://pedroipc18.github.io/frontend-tutoria-entre-pares-ulima/` y verifica que el login, el directorio y las recargas (`F5`) funcionen sin errores.
