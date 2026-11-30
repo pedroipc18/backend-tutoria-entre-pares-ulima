@@ -97,10 +97,13 @@ model User {
   role                UserRole      @default(estudiante)
   isTutor             Boolean       @default(false)
   accountStatus       AccountStatus @default(activo)
-  failedLoginAttempts Int           @default(0)
-  lockedUntil         DateTime?
-  resetToken          String?       @db.VarChar(128)
-  resetTokenExpiresAt DateTime?
+  failedLoginAttempts        Int           @default(0)
+  lockedUntil                DateTime?
+  emailVerified              Boolean       @default(true)
+  emailVerificationCode      String?       @db.VarChar(12)
+  emailVerificationExpiresAt DateTime?
+  resetToken                 String?       @db.VarChar(128)
+  resetTokenExpiresAt        DateTime?
   createdAt           DateTime      @default(now())
   updatedAt           DateTime      @updatedAt
 

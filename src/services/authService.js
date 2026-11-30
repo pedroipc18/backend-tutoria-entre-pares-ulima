@@ -6,6 +6,7 @@ import { runTransaction } from '../config/prisma.js';
 import { userRepository } from '../repositories/userRepository.js';
 import { invitationRepository } from '../repositories/invitationRepository.js';
 import { AppError } from '../utils/AppError.js';
+import { sendVerificationEmail } from '../utils/emailSender.js';
 import {
   ACCOUNT_STATUS,
   HTTP_URL_REGEX,
@@ -18,6 +19,7 @@ import {
 const BCRYPT_ROUNDS = 10;
 const MAX_LOGIN_ATTEMPTS = 5;
 const LOCK_MINUTES = 15;
+const CODE_EXPIRY_MINUTES = 15;
 
 function sanitizeUser(userInstance) {
   if (!userInstance) return null;
@@ -26,6 +28,8 @@ function sanitizeUser(userInstance) {
     passwordHash,
     resetToken,
     resetTokenExpiresAt,
+    emailVerificationCode,
+    emailVerificationExpiresAt,
     failedLoginAttempts,
     lockedUntil,
     ...safeUser
@@ -48,6 +52,10 @@ function signToken(user) {
 
 function buildUserId(prefix = 'usr') {
   return `${prefix}-${crypto.randomUUID().slice(0, 12)}`;
+}
+
+function generateSixDigitCode() {
+  return String(crypto.randomInt(100000, 1000000));
 }
 
 /**
@@ -101,6 +109,9 @@ export const authService = {
     }
 
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+    const verificationCode = generateSixDigitCode();
+    const verificationExpiresAt = new Date(Date.now() + CODE_EXPIRY_MINUTES * 60 * 1000);
+
     let created;
     try {
       created = await userRepository.create({
@@ -118,6 +129,9 @@ export const authService = {
         role: USER_ROLES.ESTUDIANTE,
         isTutor: false,
         accountStatus: ACCOUNT_STATUS.ACTIVO,
+        emailVerified: false,
+        emailVerificationCode: verificationCode,
+        emailVerificationExpiresAt: verificationExpiresAt,
       });
     } catch (err) {
       if (err.code === 'P2002') {
@@ -130,10 +144,23 @@ export const authService = {
       throw err;
     }
 
+    const delivery = await sendVerificationEmail({
+      to: created.email,
+      subject: 'Código de verificación de cuenta — Tutorías entre Pares ULima',
+      code: verificationCode,
+      purposeText: `Hola ${created.firstName}, usa este código de 6 dígitos para verificar tu correo institucional y activar tu cuenta:`,
+    });
+
     return {
-      token: signToken(created),
+      requiresVerification: true,
+      email: created.email,
       user: sanitizeUser(created),
       activeMode: 'estudiante',
+      emailDelivery: delivery.mode,
+      ...(delivery.delivered ? {} : { verificationCode }),
+      message: delivery.delivered
+        ? 'Enviamos un código de 6 dígitos a tu correo institucional.'
+        : 'Código de verificación de 6 dígitos generado (envío de correo simulado).',
     };
   },
 
@@ -178,6 +205,9 @@ export const authService = {
       );
     }
 
+    const verificationCode = generateSixDigitCode();
+    const verificationExpiresAt = new Date(Date.now() + CODE_EXPIRY_MINUTES * 60 * 1000);
+
     let created;
     try {
       created = await runTransaction(async (transaction) => {
@@ -208,6 +238,9 @@ export const authService = {
             role: USER_ROLES.COORDINADOR,
             isTutor: false,
             accountStatus: ACCOUNT_STATUS.ACTIVO,
+            emailVerified: false,
+            emailVerificationCode: verificationCode,
+            emailVerificationExpiresAt: verificationExpiresAt,
           },
           { transaction }
         );
@@ -226,10 +259,131 @@ export const authService = {
       throw err;
     }
 
+    const delivery = await sendVerificationEmail({
+      to: created.email,
+      subject: 'Código de verificación de cuenta — Coordinación Tutorías ULima',
+      code: verificationCode,
+      purposeText: `Hola ${created.firstName}, usa este código de 6 dígitos para verificar tu correo institucional de coordinador:`,
+    });
+
     return {
-      token: signToken(created),
+      requiresVerification: true,
+      email: created.email,
       user: sanitizeUser(created),
       activeMode: 'coordinador',
+      emailDelivery: delivery.mode,
+      ...(delivery.delivered ? {} : { verificationCode }),
+      message: delivery.delivered
+        ? 'Enviamos un código de 6 dígitos a tu correo institucional.'
+        : 'Código de verificación de 6 dígitos generado (envío de correo simulado).',
+    };
+  },
+
+  async verifyEmail({ email, code }) {
+    const normalizedEmail = email?.trim().toLowerCase();
+    const cleanCode = String(code || '').trim();
+
+    if (!normalizedEmail || !cleanCode) {
+      throw new AppError(
+        'Ingresa tu correo y el código de verificación de 6 dígitos.',
+        400,
+        'VALIDATION_ERROR'
+      );
+    }
+    if (!/^\d{6}$/.test(cleanCode)) {
+      throw new AppError(
+        'El código de verificación debe tener exactamente 6 dígitos numéricos.',
+        400,
+        'INVALID_VERIFICATION_CODE'
+      );
+    }
+
+    const user = await userRepository.findByEmail(normalizedEmail);
+    if (!user) {
+      throw new AppError('Cuenta no encontrada.', 404, 'USER_NOT_FOUND');
+    }
+
+    const activeMode =
+      user.role === USER_ROLES.COORDINADOR ? 'coordinador' : 'estudiante';
+
+    if (user.emailVerified) {
+      return {
+        token: signToken(user),
+        user: sanitizeUser(user),
+        activeMode,
+        message: 'Tu correo ya estaba verificado.',
+      };
+    }
+
+    const expired =
+      !user.emailVerificationExpiresAt ||
+      new Date(user.emailVerificationExpiresAt) < new Date();
+    if (expired) {
+      throw new AppError(
+        'El código de verificación ha expirado. Solicita un nuevo código.',
+        400,
+        'VERIFICATION_CODE_EXPIRED'
+      );
+    }
+
+    if (user.emailVerificationCode !== cleanCode) {
+      throw new AppError(
+        'El código ingresado no es correcto. Verifica los 6 dígitos e inténtalo nuevamente.',
+        400,
+        'INVALID_VERIFICATION_CODE'
+      );
+    }
+
+    const updated = await userRepository.updateById(user.id, {
+      emailVerified: true,
+      emailVerificationCode: null,
+      emailVerificationExpiresAt: null,
+    });
+
+    return {
+      token: signToken(updated),
+      user: sanitizeUser(updated),
+      activeMode,
+      message: 'Correo verificado correctamente. Bienvenido(a) al programa.',
+    };
+  },
+
+  async resendVerificationCode({ email }) {
+    const normalizedEmail = email?.trim().toLowerCase();
+    if (!normalizedEmail || !isValidInstitutionalEmail(normalizedEmail)) {
+      throw new AppError('Ingresa un correo institucional ULima válido.', 400, 'VALIDATION_ERROR');
+    }
+
+    const user = await userRepository.findByEmail(normalizedEmail);
+    if (!user) {
+      throw new AppError('No encontramos una cuenta con ese correo.', 404, 'USER_NOT_FOUND');
+    }
+    if (user.emailVerified) {
+      throw new AppError('Esta cuenta ya se encuentra verificada.', 400, 'ALREADY_VERIFIED');
+    }
+
+    const verificationCode = generateSixDigitCode();
+    const verificationExpiresAt = new Date(Date.now() + CODE_EXPIRY_MINUTES * 60 * 1000);
+
+    await userRepository.updateById(user.id, {
+      emailVerificationCode: verificationCode,
+      emailVerificationExpiresAt: verificationExpiresAt,
+    });
+
+    const delivery = await sendVerificationEmail({
+      to: user.email,
+      subject: 'Nuevo código de verificación — Tutorías entre Pares ULima',
+      code: verificationCode,
+      purposeText: `Hola ${user.firstName}, aquí tienes tu nuevo código de 6 dígitos para verificar tu cuenta:`,
+    });
+
+    return {
+      email: user.email,
+      emailDelivery: delivery.mode,
+      ...(delivery.delivered ? {} : { verificationCode }),
+      message: delivery.delivered
+        ? 'Nuevo código enviado a tu correo institucional.'
+        : 'Nuevo código de 6 dígitos generado (envío de correo simulado).',
     };
   },
 
@@ -257,6 +411,14 @@ export const authService = {
         'Tu cuenta se encuentra bloqueada. Contacta a tutorias@ulima.edu.pe para más información.',
         403,
         'ACCOUNT_BLOCKED'
+      );
+    }
+
+    if (user.emailVerified === false) {
+      throw new AppError(
+        'Debes verificar tu correo con el código de 6 dígitos antes de iniciar sesión.',
+        403,
+        'EMAIL_NOT_VERIFIED'
       );
     }
 
@@ -408,24 +570,45 @@ export const authService = {
       );
     }
 
-    const resetToken = crypto.randomBytes(24).toString('hex');
-    const resetTokenExpiresAt = new Date(Date.now() + 60 * 60 * 1000); // 1 hora
+    const recoveryCode = generateSixDigitCode();
+    const resetTokenExpiresAt = new Date(Date.now() + CODE_EXPIRY_MINUTES * 60 * 1000);
 
-    await userRepository.updateById(user.id, { resetToken, resetTokenExpiresAt });
+    await userRepository.updateById(user.id, {
+      resetToken: recoveryCode,
+      resetTokenExpiresAt,
+    });
+
+    const delivery = await sendVerificationEmail({
+      to: user.email,
+      subject: 'Código de recuperación de contraseña — Tutorías entre Pares ULima',
+      code: recoveryCode,
+      purposeText: `Hola ${user.firstName}, usa este código de 6 dígitos para restablecer tu contraseña:`,
+    });
 
     return {
       email: user.email,
       sentAt: new Date().toISOString(),
-      message: 'Enlace de recuperación generado (envío de correo simulado).',
-      // En entorno sin SMTP (alcance del proyecto), devolvemos el token para completar el flujo
-      recoveryToken: resetToken,
+      emailDelivery: delivery.mode,
+      message: delivery.delivered
+        ? 'Enviamos un código de recuperación de 6 dígitos a tu correo institucional.'
+        : 'Código de recuperación de 6 dígitos generado (envío de correo simulado).',
+      ...(delivery.delivered ? {} : { recoveryCode, recoveryToken: recoveryCode }),
     };
   },
 
-  async resetPassword({ email, token, newPassword }) {
+  async resetPassword({ email, code, token, newPassword }) {
     const normalizedEmail = email?.trim().toLowerCase();
+    const providedCode = String(code || token || '').trim();
+
     if (!normalizedEmail || !newPassword) {
       throw new AppError('Correo y nueva contraseña son obligatorios.', 400, 'VALIDATION_ERROR');
+    }
+    if (!providedCode || !/^\d{6}$/.test(providedCode)) {
+      throw new AppError(
+        'Ingresa el código de verificación de 6 dígitos enviado a tu correo.',
+        400,
+        'INVALID_RESET_TOKEN'
+      );
     }
     if (newPassword.length < 8) {
       throw new AppError(
@@ -440,21 +623,29 @@ export const authService = {
       throw new AppError('Cuenta no encontrada.', 404, 'USER_NOT_FOUND');
     }
 
-    if (token) {
-      const tokenExpired =
-        !user.resetTokenExpiresAt || new Date(user.resetTokenExpiresAt) < new Date();
-      if (user.resetToken !== token || tokenExpired) {
-        throw new AppError(
-          'El enlace de recuperación es inválido o ha expirado.',
-          400,
-          'INVALID_RESET_TOKEN'
-        );
-      }
+    const tokenExpired =
+      !user.resetTokenExpiresAt || new Date(user.resetTokenExpiresAt) < new Date();
+    if (!user.resetToken || tokenExpired) {
+      throw new AppError(
+        'El código de recuperación ha expirado o no fue solicitado. Solicita uno nuevo.',
+        400,
+        'RESET_CODE_EXPIRED'
+      );
+    }
+    if (user.resetToken !== providedCode) {
+      throw new AppError(
+        'El código de verificación no coincide. Revisa los 6 dígitos e inténtalo nuevamente.',
+        400,
+        'INVALID_RESET_TOKEN'
+      );
     }
 
     const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
     await userRepository.updateById(user.id, {
       passwordHash,
+      emailVerified: true,
+      emailVerificationCode: null,
+      emailVerificationExpiresAt: null,
       resetToken: null,
       resetTokenExpiresAt: null,
       failedLoginAttempts: 0,

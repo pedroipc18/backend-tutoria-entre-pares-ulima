@@ -18,6 +18,8 @@ export function sanitizeUser(userInstance) {
     passwordHash,
     resetToken,
     resetTokenExpiresAt,
+    emailVerificationCode,
+    emailVerificationExpiresAt,
     failedLoginAttempts,
     lockedUntil,
     ...safe

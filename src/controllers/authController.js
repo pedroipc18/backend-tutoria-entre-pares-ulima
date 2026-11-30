@@ -23,6 +23,24 @@ export const authController = {
     }
   },
 
+  async verifyEmail(req, res, next) {
+    try {
+      const result = await authService.verifyEmail(req.body);
+      return res.status(200).json(result);
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  async resendVerification(req, res, next) {
+    try {
+      const result = await authService.resendVerificationCode(req.body);
+      return res.status(200).json(result);
+    } catch (err) {
+      return next(err);
+    }
+  },
+
   async login(req, res, next) {
     try {
       const result = await authService.login(req.body);
