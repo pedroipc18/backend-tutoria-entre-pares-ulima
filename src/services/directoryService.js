@@ -3,7 +3,7 @@ import { reviewRepository } from '../repositories/reviewRepository.js';
 import { sessionRepository } from '../repositories/sessionRepository.js';
 import { tutorProfileRepository } from '../repositories/tutorProfileRepository.js';
 import { AppError } from '../utils/AppError.js';
-import { REFERENCE_WEEK_START } from '../utils/dateUtils.js';
+import { getCurrentWeekMondayIso } from '../utils/dateUtils.js';
 import {
   computeReviewStats,
   computeWeeklySchedule,
@@ -138,8 +138,8 @@ export const directoryService = {
     };
   },
 
-  async getTutorDetail(tutorUserId, { weekStart = REFERENCE_WEEK_START, viewer = null } = {}) {
-    const cleanWeekStart = weekStart?.trim() || REFERENCE_WEEK_START;
+  async getTutorDetail(tutorUserId, { weekStart = getCurrentWeekMondayIso(), viewer = null } = {}) {
+    const cleanWeekStart = weekStart?.trim() || getCurrentWeekMondayIso();
     if (!isValidIsoDate(cleanWeekStart)) {
       throw new AppError('El parámetro weekStart debe tener formato YYYY-MM-DD.', 400, 'INVALID_DATE');
     }

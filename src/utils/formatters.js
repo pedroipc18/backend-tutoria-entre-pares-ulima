@@ -5,9 +5,10 @@ import {
   TUTOR_STATUS,
 } from './validators.js';
 import {
-  REFERENCE_WEEK_START,
+  getCurrentWeekMondayIso,
   getWeekDates,
   isHourWithinException,
+  isSlotInPast,
   slotsOverlap,
 } from './dateUtils.js';
 
@@ -234,7 +235,7 @@ export function formatSession(sessionInstance, tutorReviews = []) {
   };
 }
 
-export function computeWeeklySchedule(profile, sessions = [], weekStart = REFERENCE_WEEK_START) {
+export function computeWeeklySchedule(profile, sessions = [], weekStart = getCurrentWeekMondayIso()) {
   const weekDays = getWeekDates(weekStart);
   const blocks = profile.weeklyAvailability || [];
   const exceptions = profile.exceptions || [];
@@ -274,6 +275,14 @@ export function computeWeeklySchedule(profile, sessions = [], weekStart = REFERE
         };
       }
 
+      if (isSlotInPast(dayObj.iso, b.hour)) {
+        return {
+          hour: b.hour,
+          endHour,
+          status: 'pasado',
+        };
+      }
+
       return {
         hour: b.hour,
         endHour,
@@ -288,7 +297,7 @@ export function computeWeeklySchedule(profile, sessions = [], weekStart = REFERE
   });
 }
 
-export function computeNextAvailableScore(profile, sessions = [], weekStart = REFERENCE_WEEK_START) {
+export function computeNextAvailableScore(profile, sessions = [], weekStart = getCurrentWeekMondayIso()) {
   const schedule = computeWeeklySchedule(profile, sessions, weekStart);
   for (let i = 0; i < schedule.length; i += 1) {
     const firstAvailable = schedule[i].slots.find((slot) => slot.status === 'disponible');

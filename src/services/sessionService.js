@@ -14,6 +14,7 @@ import {
   getMonthShortLabel,
   hoursBetweenDates,
   isHourWithinException,
+  isSlotInPast,
   slotsOverlap,
 } from '../utils/dateUtils.js';
 import { formatSession, isPublishedTutor } from '../utils/formatters.js';
@@ -158,6 +159,13 @@ export const sessionService = {
     }
     if (!isValidHour(cleanStartHour)) {
       throw new AppError('Hora de inicio inválida. Usa formato HH:MM.', 400, 'INVALID_HOUR');
+    }
+    if (isSlotInPast(cleanDate, cleanStartHour)) {
+      throw new AppError(
+        'No puedes solicitar una sesión en una fecha u horario que ya pasó.',
+        400,
+        'PAST_SLOT_NOT_ALLOWED'
+      );
     }
     if (![60, 90, 120].includes(duration)) {
       throw new AppError(
@@ -566,6 +574,13 @@ export const sessionService = {
     }
     if (!cleanStartHour || !isValidHour(cleanStartHour)) {
       throw new AppError('Indica una hora propuesta válida (HH:MM).', 400, 'INVALID_HOUR');
+    }
+    if (isSlotInPast(cleanDate, cleanStartHour)) {
+      throw new AppError(
+        'No puedes proponer un horario alternativo en una fecha u hora que ya pasó.',
+        400,
+        'PAST_SLOT_NOT_ALLOWED'
+      );
     }
 
     const ses = await sessionRepository.findPlainById(sessionId);
@@ -1170,7 +1185,7 @@ export const sessionService = {
   },
 
   // --- Resumen de horas acumuladas por tutor y por curso ---
-  async getTutorHoursSummary(tutorId, { dateFrom = '2026-05-01', dateTo = '2026-09-30' } = {}) {
+  async getTutorHoursSummary(tutorId, { dateFrom = '2026-05-01', dateTo = '2026-12-31' } = {}) {
     if (dateFrom && !isValidIsoDate(dateFrom)) {
       throw new AppError('dateFrom debe tener formato YYYY-MM-DD.', 400, 'INVALID_DATE');
     }

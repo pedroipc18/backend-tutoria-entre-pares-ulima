@@ -294,7 +294,7 @@ export const supervisionService = {
     return this.setUserAccountStatus(userId, nextStatus);
   },
 
-  async getMetrics({ dateFrom = '2026-05-01', dateTo = '2026-09-30' } = {}) {
+  async getMetrics({ dateFrom = '2026-05-01', dateTo = '2026-12-31' } = {}) {
     if (dateFrom && !isValidIsoDate(dateFrom)) {
       throw new AppError('dateFrom debe tener formato YYYY-MM-DD.', 400, 'INVALID_DATE');
     }

@@ -1,8 +1,53 @@
 /**
- * Utilidades de fecha y hora del servidor (Perú / Universidad de Lima)
+ * Utilidades de fecha y hora del servidor (Perú / Universidad de Lima — America/Lima)
  */
 
-export const REFERENCE_WEEK_START = '2026-09-14';
+export function getLimaNowParts() {
+  const formatter = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Lima',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+  const parts = Object.fromEntries(
+    formatter.formatToParts(new Date()).map((p) => [p.type, p.value])
+  );
+  const hour = parts.hour === '24' ? '00' : parts.hour;
+  return {
+    dateIso: `${parts.year}-${parts.month}-${parts.day}`,
+    timeHhMm: `${hour}:${parts.minute}`,
+    year: Number(parts.year),
+    month: Number(parts.month),
+    day: Number(parts.day),
+  };
+}
+
+export function getTodayIso() {
+  return getLimaNowParts().dateIso;
+}
+
+export function getCurrentWeekMondayIso() {
+  const { year, month, day } = getLimaNowParts();
+  const local = new Date(year, month - 1, day);
+  const dow = local.getDay(); // 0=Dom, 1=Lun, ..., 6=Sáb
+  const diffToMonday = dow === 0 ? 1 : 1 - dow;
+  local.setDate(local.getDate() + diffToMonday);
+  return toIsoDate(local);
+}
+
+export function isSlotInPast(dateStr, startHour = '00:00') {
+  if (!dateStr) return false;
+  const { dateIso, timeHhMm } = getLimaNowParts();
+  const cleanDate = String(dateStr).split('T')[0];
+  if (cleanDate < dateIso) return true;
+  if (cleanDate > dateIso) return false;
+  return timeToMinutes(startHour) < timeToMinutes(timeHhMm);
+}
+
+export const REFERENCE_WEEK_START = getCurrentWeekMondayIso();
 
 const MONTHS_ES = [
   'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio',
@@ -91,7 +136,7 @@ export function slotsOverlap(startA, endA, startB, endB) {
   return a1 < b2 && b1 < a2;
 }
 
-export function getWeekDates(mondayIso = REFERENCE_WEEK_START) {
+export function getWeekDates(mondayIso = getCurrentWeekMondayIso()) {
   const keys = ['lun', 'mar', 'mie', 'jue', 'vie', 'sab'];
   const shorts = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
   return keys.map((key, idx) => {
