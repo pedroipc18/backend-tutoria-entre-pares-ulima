@@ -46,7 +46,10 @@ export const userRepository = {
   async create(userData, options = {}) {
     const db = getClient(options);
     return db.user.create({
-      data: userData,
+      data: {
+        ...userData,
+        email: userData.email.trim().toLowerCase(),
+      },
     });
   },
 

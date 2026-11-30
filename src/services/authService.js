@@ -101,22 +101,34 @@ export const authService = {
     }
 
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
-    const created = await userRepository.create({
-      id: buildUserId('usr'),
-      firstName,
-      lastName,
-      email,
-      passwordHash,
-      studentCode:
-        payload.studentCode?.trim() || `2026${Math.floor(1000 + Math.random() * 8999)}`,
-      career,
-      cycle,
-      phone: payload.phone?.trim() || '',
-      photoUrl: payload.photoUrl?.trim() || '',
-      role: USER_ROLES.ESTUDIANTE,
-      isTutor: false,
-      accountStatus: ACCOUNT_STATUS.ACTIVO,
-    });
+    let created;
+    try {
+      created = await userRepository.create({
+        id: buildUserId('usr'),
+        firstName,
+        lastName,
+        email,
+        passwordHash,
+        studentCode:
+          payload.studentCode?.trim() || `2026${Math.floor(1000 + Math.random() * 8999)}`,
+        career,
+        cycle,
+        phone: payload.phone?.trim() || '',
+        photoUrl: payload.photoUrl?.trim() || '',
+        role: USER_ROLES.ESTUDIANTE,
+        isTutor: false,
+        accountStatus: ACCOUNT_STATUS.ACTIVO,
+      });
+    } catch (err) {
+      if (err.code === 'P2002') {
+        throw new AppError(
+          'Ya existe una cuenta registrada con este correo institucional.',
+          409,
+          'EMAIL_ALREADY_REGISTERED'
+        );
+      }
+      throw err;
+    }
 
     return {
       token: signToken(created),
@@ -166,41 +178,53 @@ export const authService = {
       );
     }
 
-    const created = await runTransaction(async (transaction) => {
-      const invitation = await invitationRepository.findActiveByCode(invitationCode, {
-        transaction,
+    let created;
+    try {
+      created = await runTransaction(async (transaction) => {
+        const invitation = await invitationRepository.findActiveByCode(invitationCode, {
+          transaction,
+        });
+        if (!invitation) {
+          throw new AppError(
+            'Código de invitación inválido o ya utilizado. Solicita uno a la Dirección de Bienestar.',
+            400,
+            'INVALID_INVITATION_CODE'
+          );
+        }
+
+        const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+        const user = await userRepository.create(
+          {
+            id: buildUserId('coord'),
+            firstName,
+            lastName,
+            email,
+            passwordHash,
+            studentCode: `COORD-${Math.floor(100 + Math.random() * 899)}`,
+            career: 'Dirección de Bienestar Universitario',
+            cycle: 'Coordinación',
+            phone: payload.phone?.trim() || '',
+            photoUrl: '',
+            role: USER_ROLES.COORDINADOR,
+            isTutor: false,
+            accountStatus: ACCOUNT_STATUS.ACTIVO,
+          },
+          { transaction }
+        );
+
+        await invitationRepository.markAsUsed(invitation, { transaction });
+        return user;
       });
-      if (!invitation) {
+    } catch (err) {
+      if (err.code === 'P2002') {
         throw new AppError(
-          'Código de invitación inválido o ya utilizado. Solicita uno a la Dirección de Bienestar.',
-          400,
-          'INVALID_INVITATION_CODE'
+          'Ya existe una cuenta registrada con este correo.',
+          409,
+          'EMAIL_ALREADY_REGISTERED'
         );
       }
-
-      const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
-      const user = await userRepository.create(
-        {
-          id: buildUserId('coord'),
-          firstName,
-          lastName,
-          email,
-          passwordHash,
-          studentCode: `COORD-${Math.floor(100 + Math.random() * 899)}`,
-          career: 'Dirección de Bienestar Universitario',
-          cycle: 'Coordinación',
-          phone: payload.phone?.trim() || '',
-          photoUrl: '',
-          role: USER_ROLES.COORDINADOR,
-          isTutor: false,
-          accountStatus: ACCOUNT_STATUS.ACTIVO,
-        },
-        { transaction }
-      );
-
-      await invitationRepository.markAsUsed(invitation, { transaction });
-      return user;
-    });
+      throw err;
+    }
 
     return {
       token: signToken(created),
