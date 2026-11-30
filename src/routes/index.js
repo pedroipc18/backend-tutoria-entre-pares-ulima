@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { testDatabaseConnection } from '../config/prisma.js';
+import { getActiveEmailProvider } from '../utils/emailSender.js';
 import authRoutes from './authRoutes.js';
 import tutorProfileRoutes from './tutorProfileRoutes.js';
 import directoryRoutes from './directoryRoutes.js';
@@ -18,6 +19,7 @@ router.get('/health', async (_req, res) => {
       status: 'ok',
       service: 'tutorias-entre-pares-ulima-api',
       database: 'connected',
+      emailDelivery: getActiveEmailProvider(),
       latencyMs: Date.now() - startedAt,
       timestamp: new Date().toISOString(),
     });

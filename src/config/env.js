@@ -10,6 +10,11 @@ export const env = {
   jwtSecret: process.env.JWT_SECRET || 'dev_secret_tutorias_ulima_2026',
   jwtExpiresIn: process.env.JWT_EXPIRES_IN || '24h',
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
+  email: {
+    brevoApiKey: process.env.BREVO_API_KEY || '',
+    fromEmail: process.env.EMAIL_FROM || process.env.SMTP_USER || 'no-reply@ulima.edu.pe',
+    fromName: process.env.EMAIL_FROM_NAME || 'Tutorías entre Pares ULima',
+  },
   smtp: {
     host: process.env.SMTP_HOST || '',
     port: Number(process.env.SMTP_PORT) || 587,
