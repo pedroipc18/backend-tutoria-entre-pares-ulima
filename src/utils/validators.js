@@ -99,10 +99,10 @@ export const ULIMA_CAREERS = [
 ];
 
 export const ULIMA_CAMPUSES = [
-  'Campus Monterrico · Pabellón H',
+  'Campus Monterrico · Pabellón O',
   'Campus Monterrico · Biblioteca Central',
-  'Campus Monterrico · Pabellón W',
-  'Campus Monterrico · Pabellón R',
+  'Campus Monterrico · Pabellón I',
+  'Campus Monterrico · Pabellón J',
   'Solo atención remota',
 ];
 
