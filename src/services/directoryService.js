@@ -76,19 +76,25 @@ export const directoryService = {
       .map((p) => hydrateDirectoryTutor(p, reviews, sessions))
       .filter(Boolean);
 
-    if (query.trim()) {
-      const q = query.trim().toLowerCase();
+ if (query.trim()) {
+      const normalize = (str = '') =>
+        str
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '');
+
+      const q = normalize(query.trim());
       list = list.filter(
         (t) =>
-          t.fullName.toLowerCase().includes(q) ||
-          t.career.toLowerCase().includes(q) ||
-          t.bio.toLowerCase().includes(q) ||
+          normalize(t.fullName).includes(q) ||
+          normalize(t.career).includes(q) ||
+          normalize(t.bio).includes(q) ||
           t.courses.some(
             (c) =>
-              c.courseCode.toLowerCase().includes(q) || c.courseName.toLowerCase().includes(q)
+              normalize(c.courseCode).includes(q) || normalize(c.courseName).includes(q)
           )
       );
-    }
+ }
 
     if (courseCode.trim()) {
       const code = courseCode.trim().toUpperCase();
