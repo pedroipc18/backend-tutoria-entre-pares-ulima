@@ -1,7 +1,7 @@
 import { sessionService } from '../services/sessionService.js';
 
 /**
- * SessionController (HU-4 Agenda de sesiones + HU-5 Desarrollo y cierre)
+ * SessionController (HU-4 Agenda de sesiones + HU-5 Desarrollo)
  */
 export const sessionController = {
   // --- HU-4 ---

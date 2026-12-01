@@ -24,11 +24,12 @@ router.get('/health', async (_req, res) => {
       timestamp: new Date().toISOString(),
     });
   } catch (err) {
+    // El detalle técnico solo se registra en los logs del servidor, no se expone al público
+    console.error('[Health] Error de conexión a la base de datos:', err.message);
     return res.status(503).json({
       status: 'degraded',
       service: 'tutorias-entre-pares-ulima-api',
       database: 'disconnected',
-      error: err.message,
       timestamp: new Date().toISOString(),
     });
   }
