@@ -504,10 +504,19 @@ export const authService = {
       );
     }
 
+    const phone = updates.phone !== undefined ? String(updates.phone).trim() : user.phone;
+    if (phone && !/^(9\d{8}|\d{7})$/.test(phone.replace(/\s+/g, ''))) {
+      throw new AppError(
+        'Ingresa un celular de 9 dígitos que empiece con 9 o un teléfono fijo de 7 dígitos.',
+        400,
+        'INVALID_PHONE'
+      );
+    }
+
     const allowed = {
       firstName,
       lastName,
-      phone: updates.phone !== undefined ? updates.phone.trim() : user.phone,
+      phone,
       photoUrl,
     };
 
