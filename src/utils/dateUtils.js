@@ -1,7 +1,3 @@
-/**
- * Utilidades de fecha y hora del servidor (Perú / Universidad de Lima — America/Lima)
- */
-
 export function getLimaNowParts() {
   const formatter = new Intl.DateTimeFormat('en-CA', {
     timeZone: 'America/Lima',
@@ -32,7 +28,7 @@ export function getTodayIso() {
 export function getCurrentWeekMondayIso() {
   const { year, month, day } = getLimaNowParts();
   const local = new Date(year, month - 1, day);
-  const dow = local.getDay(); // 0=Dom, 1=Lun, ..., 6=Sáb
+  const dow = local.getDay();
   const diffToMonday = dow === 0 ? 1 : 1 - dow;
   local.setDate(local.getDate() + diffToMonday);
   return toIsoDate(local);

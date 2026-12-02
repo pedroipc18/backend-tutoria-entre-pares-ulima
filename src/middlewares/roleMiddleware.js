@@ -1,8 +1,5 @@
 import { AppError } from '../utils/AppError.js';
 
-/**
- * roleMiddleware — Protege rutas según el rol autenticado ('estudiante' | 'coordinador').
- */
 export function authorizeRoles(...allowedRoles) {
   return (req, _res, next) => {
     if (!req.user) {

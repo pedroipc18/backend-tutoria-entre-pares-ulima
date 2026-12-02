@@ -1,9 +1,6 @@
 import { supervisionService } from '../services/supervisionService.js';
 import { ACCOUNT_STATUS } from '../utils/validators.js';
 
-/**
- * SupervisionController (HU-7 — Panel del Coordinador)
- */
 export const supervisionController = {
   async getTutorsList(req, res, next) {
     try {

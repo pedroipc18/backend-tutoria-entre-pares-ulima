@@ -1,8 +1,5 @@
 import { reviewService } from '../services/reviewService.js';
 
-/**
- * ReviewController (HU-6 — Valoraciones y ranking de tutores)
- */
 export const reviewController = {
   async createReview(req, res, next) {
     try {

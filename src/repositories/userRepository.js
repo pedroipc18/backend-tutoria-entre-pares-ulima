@@ -4,9 +4,6 @@ function getClient(options = {}) {
   return options.tx || options.transaction || prisma;
 }
 
-/**
- * UserRepository — Única capa autorizada a consultar el modelo User vía Prisma.
- */
 export const userRepository = {
   async findById(id, options = {}) {
     const db = getClient(options);

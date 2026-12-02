@@ -58,10 +58,6 @@ function generateSixDigitCode() {
   return String(crypto.randomInt(100000, 1000000));
 }
 
-/**
- * AuthService (HU-1 — Cuenta y acceso)
- * Contiene toda la lógica de negocio y validaciones de servidor sin depender de req/res.
- */
 export const authService = {
   async registerStudent(payload) {
     const firstName = payload.firstName?.trim();

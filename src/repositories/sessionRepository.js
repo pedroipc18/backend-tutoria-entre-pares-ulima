@@ -69,10 +69,6 @@ function buildSessionWhere(filters = {}) {
   return where;
 }
 
-/**
- * SessionRepository — Única capa autorizada a consultar Session,
- * SessionHistory y SessionMaterial vía Prisma.
- */
 export const sessionRepository = {
   async findById(id, options = {}) {
     const db = getClient(options);
@@ -180,7 +176,6 @@ export const sessionRepository = {
     });
   },
 
-  // --- SessionHistory ---
   async addHistory(historyData, options = {}) {
     const db = getClient(options);
     return db.sessionHistory.create({
@@ -188,7 +183,6 @@ export const sessionRepository = {
     });
   },
 
-  // --- SessionMaterial ---
   async findMaterialsBySessionId(sessionId, options = {}) {
     const db = getClient(options);
     return db.sessionMaterial.findMany({

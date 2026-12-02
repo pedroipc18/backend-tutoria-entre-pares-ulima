@@ -1,11 +1,6 @@
 import { env } from '../config/env.js';
 
-/**
- * errorHandler — Middleware global de errores de Express.
- * Traduce AppError, errores de Prisma y errores JWT a respuestas HTTP consistentes en español.
- */
 export function errorHandler(err, _req, res, _next) {
-  // JSON mal formado en el cuerpo de la petición (error de express.json)
   if (err.type === 'entity.parse.failed') {
     return res.status(400).json({
       error: {
@@ -25,7 +20,6 @@ export function errorHandler(err, _req, res, _next) {
     });
   }
 
-  // Errores conocidos de Prisma (PrismaClientKnownRequestError)
   if (err.code === 'P2002') {
     const target = Array.isArray(err.meta?.target)
       ? err.meta.target.join(', ')

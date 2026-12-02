@@ -10,7 +10,6 @@ import supervisionRoutes from './supervisionRoutes.js';
 
 const router = Router();
 
-// Verificación de salud del API y conexión a PostgreSQL
 router.get('/health', async (_req, res) => {
   const startedAt = Date.now();
   try {
@@ -24,7 +23,6 @@ router.get('/health', async (_req, res) => {
       timestamp: new Date().toISOString(),
     });
   } catch (err) {
-    // El detalle técnico solo se registra en los logs del servidor, no se expone al público
     console.error('[Health] Error de conexión a la base de datos:', err.message);
     return res.status(503).json({
       status: 'degraded',
@@ -35,22 +33,16 @@ router.get('/health', async (_req, res) => {
   }
 });
 
-// HU-1: Cuenta y acceso
 router.use('/auth', authRoutes);
 
-// HU-2: Ficha y disponibilidad del tutor
 router.use('/tutors', tutorProfileRoutes);
 
-// HU-3: Directorio de tutores
 router.use('/directory', directoryRoutes);
 
-// HU-4 y HU-5: Agenda, desarrollo, cierre, materiales e historial de sesiones
 router.use('/sessions', sessionRoutes);
 
-// HU-6: Valoraciones y ranking
 router.use('/reviews', reviewRoutes);
 
-// HU-7: Supervisión y métricas (solo Coordinador)
 router.use('/supervision', supervisionRoutes);
 
 export default router;

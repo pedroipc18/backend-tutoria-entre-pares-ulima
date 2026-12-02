@@ -4,9 +4,6 @@ function getClient(options = {}) {
   return options.tx || options.transaction || prisma;
 }
 
-/**
- * InvitationRepository — Única capa autorizada a consultar CoordinatorInvitation vía Prisma.
- */
 export const invitationRepository = {
   async findActiveByCode(code, options = {}) {
     const db = getClient(options);

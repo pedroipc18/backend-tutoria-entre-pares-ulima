@@ -51,9 +51,6 @@ function extractAndValidateReviewInput(payload) {
   return { overallRating, clarity, punctuality, mastery, comment };
 }
 
-/**
- * ReviewService (HU-6 — Valoraciones y ranking de tutores)
- */
 export const reviewService = {
   async createReview(studentId, payload) {
     const { sessionId } = payload;

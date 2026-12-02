@@ -1,7 +1,3 @@
-/**
- * Constantes y reglas de validación de servidor compartidas (espejo de src/data/dataContract.js)
- */
-
 export const USER_ROLES = {
   ESTUDIANTE: 'estudiante',
   COORDINADOR: 'coordinador',

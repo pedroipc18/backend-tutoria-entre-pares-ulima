@@ -6,11 +6,9 @@ import { USER_ROLES } from '../utils/validators.js';
 
 const router = Router();
 
-// Rutas públicas (HU-6)
 router.get('/ranking', reviewController.getTutorRanking);
 router.get('/tutor/:tutorId', reviewController.getTutorReviewsAndStats);
 
-// Rutas autenticadas del estudiante (HU-6)
 const studentOnly = [authMiddleware, authorizeRoles(USER_ROLES.ESTUDIANTE)];
 
 router.get('/me', ...studentOnly, reviewController.getMyReviews);

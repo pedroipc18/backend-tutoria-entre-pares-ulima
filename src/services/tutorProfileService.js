@@ -44,9 +44,6 @@ async function requireTutorProfile(userId, options = {}) {
   return profile;
 }
 
-/**
- * TutorProfileService (HU-2 — Ficha y disponibilidad del tutor)
- */
 export const tutorProfileService = {
   async getCoursesCatalog() {
     const courses = await courseRepository.findAll();
@@ -183,7 +180,6 @@ export const tutorProfileService = {
     return formatTutorProfile(freshProfile);
   },
 
-  // --- Cursos del tutor ---
   async listMyCourses(userId) {
     const profile = await requireTutorProfile(userId);
     const courses = await tutorProfileRepository.findCoursesByProfileId(profile.id);
@@ -265,7 +261,6 @@ export const tutorProfileService = {
     return formatTutorProfile(freshProfile);
   },
 
-  // --- Disponibilidad semanal recurrente ---
   async getWeeklyAvailability(userId) {
     const profile = await requireTutorProfile(userId);
     const blocks = await tutorProfileRepository.findAvailabilityByProfileId(profile.id);
@@ -327,7 +322,6 @@ export const tutorProfileService = {
     return formatTutorProfile(freshProfile);
   },
 
-  // --- Excepciones por fecha ---
   async listExceptions(userId) {
     const profile = await requireTutorProfile(userId);
     const exceptions = await tutorProfileRepository.findExceptionsByProfileId(profile.id);
@@ -381,7 +375,6 @@ export const tutorProfileService = {
         { transaction }
       );
 
-      // Cancelar sesiones programadas afectadas por la excepción
       const scheduledSessions = await sessionRepository.findScheduledByTutorAndDate(
         userId,
         cleanDate,
@@ -443,7 +436,6 @@ export const tutorProfileService = {
     return formatTutorProfile(freshProfile);
   },
 
-  // --- Ficha pública del tutor (HU-2) ---
   async getPublicProfile(tutorUserId) {
     const profile = await tutorProfileRepository.findByUserId(tutorUserId);
     if (!profile || !profile.user) {

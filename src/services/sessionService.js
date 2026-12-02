@@ -90,13 +90,7 @@ async function detectOverlap({
   return { hasConflict: false, type: null, message: '' };
 }
 
-/**
- * SessionService (HU-4 Agenda de sesiones + HU-5 Desarrollo y cierre)
- */
 export const sessionService = {
-  // =========================================================================
-  // HU-4: Agenda de sesiones
-  // =========================================================================
   async checkOverlap({ studentId, tutorId, date, startHour, durationMinutes = 60, excludeSessionId }) {
     if (!tutorId || !date || !startHour) {
       throw new AppError(
@@ -201,7 +195,6 @@ export const sessionService = {
       );
     }
 
-    // Validar compatibilidad de modalidad
     if (
       tutorProfile.modality !== MODALITIES.AMBAS &&
       tutorProfile.modality !== cleanModality
@@ -213,7 +206,6 @@ export const sessionService = {
       );
     }
 
-    // Validar curso dictado por el tutor
     const tutorCourse = (tutorProfile.courses || []).find(
       (c) => c.courseCode === cleanCourseCode
     );
@@ -226,7 +218,6 @@ export const sessionService = {
     }
     const catalogCourse = await courseRepository.findByCode(cleanCourseCode);
 
-    // Validar que no exista una excepción del tutor en esa fecha y hora
     const blockedByException = (tutorProfile.exceptions || []).find(
       (ex) => ex.date === cleanDate && isHourWithinException(cleanStartHour, ex.range)
     );
@@ -240,7 +231,6 @@ export const sessionService = {
       );
     }
 
-    // Validar que el día esté dentro de su disponibilidad semanal (si tiene bloques)
     const dayKey = getDayKeyFromIso(cleanDate);
     if (!dayKey) {
       throw new AppError(
@@ -250,7 +240,6 @@ export const sessionService = {
       );
     }
 
-    // Crear sesión con validación transaccional estricta de solapamiento (409 Conflict)
     const createdId = await runTransaction(async (transaction) => {
       const overlap = await detectOverlap({
         studentId,
@@ -791,7 +780,6 @@ export const sessionService = {
       );
     }
 
-    // Validar ventana permitida de cancelación (12 horas antes para sesiones programadas)
     if (ses.status === SESSION_STATUS.PROGRAMADA && !isCoordinator) {
       const sessionStart = buildSessionDateTime(ses.date, ses.startHour);
       const now = new Date();
@@ -860,9 +848,6 @@ export const sessionService = {
     return formatSession(ses, tutorReviews);
   },
 
-  // =========================================================================
-  // HU-5: Desarrollo, cierre, materiales e historial/resumen de horas
-  // =========================================================================
   async saveClosureDraft(
     sessionId,
     tutorId,
@@ -1011,7 +996,6 @@ export const sessionService = {
     return formatSession(updated, tutorReviews);
   },
 
-  // --- Materiales compartidos (solo URLs) ---
   async listMaterials(sessionId, actorId, actorRole) {
     const ses = await sessionRepository.findPlainById(sessionId);
     if (!ses) {
@@ -1138,7 +1122,6 @@ export const sessionService = {
     };
   },
 
-  // --- Historial filtrable ---
   async getSessionHistory(userId, filters = {}) {
     const {
       viewMode = 'estudiante',
@@ -1184,7 +1167,6 @@ export const sessionService = {
     return { items, total: items.length };
   },
 
-  // --- Resumen de horas acumuladas por tutor y por curso ---
   async getTutorHoursSummary(tutorId, { dateFrom = '2026-05-01', dateTo = '2026-12-31' } = {}) {
     if (dateFrom && !isValidIsoDate(dateFrom)) {
       throw new AppError('dateFrom debe tener formato YYYY-MM-DD.', 400, 'INVALID_DATE');

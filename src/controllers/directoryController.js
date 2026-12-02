@@ -1,8 +1,5 @@
 import { directoryService } from '../services/directoryService.js';
 
-/**
- * DirectoryController (HU-3 — Directorio público y búsqueda de tutores)
- */
 export const directoryController = {
   async getFilterMetadata(_req, res, next) {
     try {

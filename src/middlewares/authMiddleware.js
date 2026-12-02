@@ -4,10 +4,6 @@ import { userRepository } from '../repositories/userRepository.js';
 import { AppError } from '../utils/AppError.js';
 import { ACCOUNT_STATUS } from '../utils/validators.js';
 
-/**
- * authMiddleware — Verifica el token Bearer JWT, valida que el usuario exista
- * y no esté bloqueado, y adjunta req.user para las capas siguientes.
- */
 export async function authMiddleware(req, _res, next) {
   try {
     const header = req.headers.authorization || '';
@@ -63,10 +59,6 @@ export async function authMiddleware(req, _res, next) {
   }
 }
 
-/**
- * optionalAuthMiddleware — Adjunta req.user si se envía un Bearer JWT válido,
- * pero permite continuar sin error cuando el visitante no está autenticado.
- */
 export async function optionalAuthMiddleware(req, _res, next) {
   try {
     const header = req.headers.authorization || '';
@@ -88,7 +80,6 @@ export async function optionalAuthMiddleware(req, _res, next) {
       };
     }
   } catch {
-    // Token inválido o expirado en ruta pública: continuar como visitante
   }
   return next();
 }

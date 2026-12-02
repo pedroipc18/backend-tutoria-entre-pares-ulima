@@ -28,10 +28,6 @@ const FULL_PROFILE_INCLUDE = {
   exceptions: { orderBy: { date: 'asc' } },
 };
 
-/**
- * TutorProfileRepository — Única capa autorizada a consultar TutorProfile,
- * TutorCourse, AvailabilityBlock y AvailabilityException vía Prisma.
- */
 export const tutorProfileRepository = {
   async findByUserId(userId, options = {}) {
     const db = getClient(options);
@@ -72,7 +68,6 @@ export const tutorProfileRepository = {
     });
   },
 
-  // --- TutorCourse ---
   async findTutorCourse(tutorProfileId, courseCode, options = {}) {
     const db = getClient(options);
     return db.tutorCourse.findUnique({
@@ -114,7 +109,6 @@ export const tutorProfileRepository = {
     return result.count;
   },
 
-  // --- AvailabilityBlock ---
   async findAvailabilityByProfileId(tutorProfileId, options = {}) {
     const db = getClient(options);
     return db.availabilityBlock.findMany({
@@ -138,7 +132,6 @@ export const tutorProfileRepository = {
     });
   },
 
-  // --- AvailabilityException ---
   async findExceptionsByProfileId(tutorProfileId, options = {}) {
     const db = getClient(options);
     return db.availabilityException.findMany({
