@@ -16,9 +16,6 @@ const REVIEW_INCLUDE = {
   },
 };
 
-/**
- * ReviewRepository — Única capa autorizada a consultar el modelo Review vía Prisma.
- */
 export const reviewRepository = {
   async findById(id, options = {}) {
     const db = getClient(options);

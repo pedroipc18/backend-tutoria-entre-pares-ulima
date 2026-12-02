@@ -1,9 +1,5 @@
 import { tutorProfileService } from '../services/tutorProfileService.js';
 
-/**
- * TutorProfileController (HU-2 — Ficha y disponibilidad del tutor)
- * Solo gestiona req/res y códigos HTTP. Sin consultas directas a BD.
- */
 export const tutorProfileController = {
   async getCoursesCatalog(_req, res, next) {
     try {

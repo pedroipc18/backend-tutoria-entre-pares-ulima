@@ -1,6 +1,3 @@
-/**
- * Error operacional tipado con código HTTP para manejo centralizado en errorHandler.
- */
 export class AppError extends Error {
   constructor(message, statusCode = 400, code = 'APP_ERROR', details = null) {
     super(message);

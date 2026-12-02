@@ -1,10 +1,6 @@
 import { sessionService } from '../services/sessionService.js';
 
-/**
- * SessionController (HU-4 Agenda de sesiones + HU-5 Desarrollo)
- */
 export const sessionController = {
-  // --- HU-4 ---
   async checkOverlap(req, res, next) {
     try {
       const result = await sessionService.checkOverlap({
@@ -127,7 +123,6 @@ export const sessionController = {
     }
   },
 
-  // --- HU-5 ---
   async saveClosureDraft(req, res, next) {
     try {
       const session = await sessionService.saveClosureDraft(req.params.id, req.user.id, req.body);

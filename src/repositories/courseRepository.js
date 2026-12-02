@@ -4,9 +4,6 @@ function getClient(options = {}) {
   return options.tx || options.transaction || prisma;
 }
 
-/**
- * CourseRepository — Única capa autorizada a consultar el catálogo de cursos (Course) vía Prisma.
- */
 export const courseRepository = {
   async findAll(options = {}) {
     const db = getClient(options);

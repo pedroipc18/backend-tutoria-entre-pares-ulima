@@ -1,9 +1,5 @@
 import { authService } from '../services/authService.js';
 
-/**
- * AuthController (HU-1)
- * Maneja exclusivamente req/res y códigos HTTP. Sin consultas directas a BD.
- */
 export const authController = {
   async registerStudent(req, res, next) {
     try {

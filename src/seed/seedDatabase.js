@@ -17,7 +17,6 @@ async function runSeed() {
   await testDatabaseConnection();
   console.log('[SEED] Conexión a PostgreSQL verificada vía Prisma.');
 
-  // Limpiar tablas en orden respetando llaves foráneas
   await prisma.$transaction([
     prisma.review.deleteMany(),
     prisma.sessionMaterial.deleteMany(),
@@ -33,7 +32,6 @@ async function runSeed() {
   ]);
   console.log('[SEED] Tablas reiniciadas correctamente.');
 
-  // 1. Catálogo de cursos
   await prisma.course.createMany({
     data: (seed.coursesCatalog || []).map((c) => ({
       code: c.code,
@@ -42,7 +40,6 @@ async function runSeed() {
     })),
   });
 
-  // 2. Invitaciones de coordinador
   await prisma.coordinatorInvitation.createMany({
     data: (seed.coordinatorInvitations || []).map((inv) => ({
       code: inv.code,
@@ -52,7 +49,6 @@ async function runSeed() {
     })),
   });
 
-  // 3. Usuarios (contraseñas cifradas con bcrypt)
   const usersToInsert = await Promise.all(
     (seed.users || []).map(async (u) => {
       const passwordHash = await bcrypt.hash(u.password, BCRYPT_ROUNDS);
@@ -79,7 +75,6 @@ async function runSeed() {
   );
   await prisma.user.createMany({ data: usersToInsert });
 
-  // 4. Perfiles de tutor, cursos declarados, disponibilidad semanal y excepciones
   const tutorProfilesToInsert = [];
   const tutorCoursesToInsert = [];
   const blocksToInsert = [];
@@ -136,7 +131,6 @@ async function runSeed() {
   await prisma.availabilityBlock.createMany({ data: blocksToInsert });
   await prisma.availabilityException.createMany({ data: exceptionsToInsert });
 
-  // 5. Sesiones, trazabilidad (history) y material compartido (materials)
   const sessionsToInsert = [];
   const historyToInsert = [];
   const materialsToInsert = [];
@@ -201,7 +195,6 @@ async function runSeed() {
   await prisma.sessionHistory.createMany({ data: historyToInsert });
   await prisma.sessionMaterial.createMany({ data: materialsToInsert });
 
-  // 6. Valoraciones (Reviews)
   const reviewsToInsert = (seed.reviews || []).map((r) => ({
     id: r.id,
     sessionId: r.sessionId,

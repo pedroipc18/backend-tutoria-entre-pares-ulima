@@ -3,10 +3,6 @@ import { env } from './env.js';
 
 const globalForPrisma = globalThis;
 
-/**
- * Instancia singleton de PrismaClient para PostgreSQL (local, Neon o Render).
- * Evita abrir múltiples pools de conexiones durante reinicios en desarrollo.
- */
 export const prisma =
   globalForPrisma.__prismaClient ||
   new PrismaClient({

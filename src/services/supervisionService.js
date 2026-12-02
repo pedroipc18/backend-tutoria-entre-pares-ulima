@@ -19,9 +19,6 @@ import {
   isValidIsoDate,
 } from '../utils/validators.js';
 
-/**
- * SupervisionService (HU-7 — Panel del Coordinador: supervisión, cuentas y métricas)
- */
 export const supervisionService = {
   async getTutorsList({ search = '', courseCode = '', status = '' } = {}) {
     const [profiles, sessions, reviews, courses] = await Promise.all([

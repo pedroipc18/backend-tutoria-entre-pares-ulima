@@ -4,7 +4,6 @@ import { optionalAuthMiddleware } from '../middlewares/authMiddleware.js';
 
 const router = Router();
 
-// Rutas públicas del directorio de tutores (HU-3)
 router.get('/metadata', directoryController.getFilterMetadata);
 router.get('/featured', directoryController.getFeaturedTutors);
 router.get('/tutors', directoryController.searchTutors);

@@ -76,12 +76,6 @@ async function sendViaBrevo({ to, subject, code, purposeText }) {
   return { delivered: true, mode: 'brevo' };
 }
 
-/**
- * Envía un código de verificación de 6 dígitos al correo real:
- * 1) Brevo HTTPS API (recomendado en Render Free Tier, puerto 443).
- * 2) SMTP con Nodemailer (local o servidor con SMTP habilitado).
- * 3) Modo simulado si no hay proveedor configurado.
- */
 export async function sendVerificationEmail({ to, subject, code, purposeText }) {
   if (isBrevoConfigured()) {
     try {

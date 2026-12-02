@@ -19,9 +19,6 @@ import {
   isValidIsoDate,
 } from '../utils/validators.js';
 
-/**
- * DirectoryService (HU-3 — Directorio público y búsqueda de tutores)
- */
 export const directoryService = {
   async getFilterMetadata() {
     const courses = await courseRepository.findAll();
