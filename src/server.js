@@ -1,6 +1,7 @@
 import { createApp } from './app.js';
 import { env } from './config/env.js';
 import { prisma, testDatabaseConnection } from './config/prisma.js';
+import { attachVideoSignaling } from './realtime/videoSignaling.js';
 
 async function startServer() {
   const app = createApp();
@@ -19,6 +20,9 @@ async function startServer() {
     console.log(`[API] Servidor Express escuchando en http://localhost:${env.port}`);
     console.log(`[API] Health check: http://localhost:${env.port}/api/health`);
   });
+
+  // Señalización WebRTC de la sala de videollamada (comparte puerto con la API REST)
+  attachVideoSignaling(server);
 
   process.on('SIGINT', async () => {
     server.close();

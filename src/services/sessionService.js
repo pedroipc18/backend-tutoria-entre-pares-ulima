@@ -1,4 +1,5 @@
 import crypto from 'crypto';
+import { env } from '../config/env.js';
 import { runTransaction } from '../config/prisma.js';
 import { courseRepository } from '../repositories/courseRepository.js';
 import { reviewRepository } from '../repositories/reviewRepository.js';
@@ -458,7 +459,7 @@ export const sessionService = {
 
       const meetingUrl =
         ses.modality === MODALITIES.REMOTA && !ses.meetingUrl
-          ? `https://meet.ulima.edu.pe/${ses.code.toLowerCase()}`
+          ? `${env.frontendUrl}/#/sesiones/${ses.id}/sala`
           : ses.meetingUrl;
 
       await sessionRepository.update(
@@ -700,7 +701,7 @@ export const sessionService = {
 
         const meetingUrl =
           ses.modality === MODALITIES.REMOTA && !ses.meetingUrl
-            ? `https://meet.ulima.edu.pe/${ses.code.toLowerCase()}`
+            ? `${env.frontendUrl}/#/sesiones/${ses.id}/sala`
             : ses.meetingUrl;
 
         await sessionRepository.update(
