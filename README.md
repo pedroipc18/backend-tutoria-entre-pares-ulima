@@ -45,6 +45,16 @@ backend/
 
 ---
 
+## Sala de videollamada propia (WebRTC)
+
+El servidor incluye la señalización WebRTC (Socket.IO en `/socket.io`, autenticada con el mismo JWT)
+y el endpoint `GET /api/video/:sessionId/access`, que valida el acceso y entrega servidores
+STUN/TURN con credenciales temporales de Cloudflare Realtime. Las entradas y salidas de la sala se
+registran en `session_histories`. La guía completa está en `VIDEOLLAMADA.md`, en el repositorio del frontend.
+
+Variables nuevas: `FRONTEND_URL`, `CLOUDFLARE_TURN_KEY_ID`, `CLOUDFLARE_TURN_KEY_API_TOKEN`,
+`VIDEO_OPENS_MINUTES_BEFORE`, `VIDEO_CLOSES_MINUTES_AFTER`, `VIDEO_TZ_OFFSET`, `VIDEO_ALLOW_ANYTIME`.
+
 ## Despliegue en la nube (Neon + Render + GitHub Pages)
 
 Guía paso a paso alineada al enunciado del proyecto (PostgreSQL en Neon o Render, API REST en Render y Frontend en GitHub Pages).

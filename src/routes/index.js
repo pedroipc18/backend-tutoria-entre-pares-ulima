@@ -7,6 +7,7 @@ import directoryRoutes from './directoryRoutes.js';
 import sessionRoutes from './sessionRoutes.js';
 import reviewRoutes from './reviewRoutes.js';
 import supervisionRoutes from './supervisionRoutes.js';
+import videoRoutes from './videoRoutes.js';
 
 const router = Router();
 
@@ -44,5 +45,7 @@ router.use('/sessions', sessionRoutes);
 router.use('/reviews', reviewRoutes);
 
 router.use('/supervision', supervisionRoutes);
+
+router.use('/video', videoRoutes);
 
 export default router;
